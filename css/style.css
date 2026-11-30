@@ -45,6 +45,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 :focus-visible {
   outline: 2px solid var(--accent-2);
   outline-offset: 2px;
+  /* WCAG 2.2 2.4.11: the top bar is fixed, so a control that takes focus under
+     it has to scroll clear of it */
+  scroll-margin-block: 72px;
 }
 /* The text fields below set `outline: none`, which would otherwise win on
    specificity and leave the field with no ring at all. */
@@ -682,12 +685,9 @@ input[type="color"] {
     border-top: 1px solid var(--line-2);
     border-radius: 18px 18px 0 0;
     max-height: 74dvh;
-    transform: translateY(calc(100% - 54px));
-    transition: transform 0.24s cubic-bezier(0.4, 0, 0.2, 1);
     box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.55);
     padding-bottom: env(safe-area-inset-bottom);
   }
-  .side.open { transform: translateY(0); }
 
   .tabs { padding: 8px 10px 0; gap: 2px; }
   .tab { padding: 10px 9px; font-size: 12px; }
@@ -986,9 +986,7 @@ input[type="color"] {
   .side {
     max-height: 58dvh;
     background: var(--glass-surface-strong);
-    transform: translateY(calc(100% - 62px));
   }
-  .side.open { transform: translateY(0); }
 
   .sheet-grab {
     display: block;
@@ -1466,4 +1464,18 @@ html[data-device-profile] .quickbar { gap: var(--device-control-gap, 8px); }
 @media (max-width: 980px) and (orientation: landscape) and (max-height: 620px) {
   html[data-device-profile="phone"],
   html[data-device-profile="tablet"] { --sheet-open-max: 70dvh; }
+}
+
+/* -------------------------------------------------------------------- print
+   The editor is a fixed-height shell with overflow hidden, so printing it gave
+   one clipped screenful with the panels cut off at the edge. On paper the
+   chrome goes and the artboard sits on the page. */
+@media print {
+  html, body { overflow: visible; height: auto; background: #ffffff; }
+  .app, .workspace { display: block; height: auto; }
+  .topbar, .rail, .side, .quickbar, .statusbar, .stage-wrap,
+  #toast, .overlay, .start, .text-overlay, .sheet-grab { display: none !important; }
+  .canvas-area { display: block; }
+  .stage { box-shadow: none; border: 0; }
+  .stage > canvas { max-width: 100%; height: auto; }
 }

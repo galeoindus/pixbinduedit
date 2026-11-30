@@ -26,6 +26,13 @@
       "type": "image/png",
       "form_factor": "wide",
       "label": "The editor: tool rail, canvas and the seven-tab panel"
+    },
+    {
+      "src": "docs/preview-mobile.png",
+      "sizes": "780x1688",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "On a phone: the canvas above the tool sheet"
     }
   ]
 }

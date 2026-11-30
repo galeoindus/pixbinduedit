@@ -1885,13 +1885,26 @@
   function handlesFor(o) {
     var b = objectBounds(o);
     var tol = 10 / Math.max(0.2, effZoom());
-    return {
+    var pts = {
       nw: { x: b.x, y: b.y },
       ne: { x: b.x + b.w, y: b.y },
       sw: { x: b.x, y: b.y + b.h },
       se: { x: b.x + b.w, y: b.y + b.h },
       rot: { x: b.x + b.w / 2, y: b.y - tol * 1.6 }
     };
+    /* The object is drawn rotated, so its box and handles have to be too. They
+       used to stay axis-aligned at the unrotated position, which meant the
+       handle you saw was nowhere near the point that resized the object. */
+    var deg = o.rotation || 0;
+    if (deg) {
+      var rad = deg * Math.PI / 180, ca = Math.cos(rad), sa = Math.sin(rad);
+      var cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+      Object.keys(pts).forEach(function (key) {
+        var dx = pts[key].x - cx, dy = pts[key].y - cy;
+        pts[key] = { x: cx + dx * ca - dy * sa, y: cy + dx * sa + dy * ca };
+      });
+    }
+    return pts;
   }
 
   function objectBounds(o) {
@@ -3744,7 +3757,16 @@
         selected.x = (selected.x || 0) + (k === 'arrowleft' ? -step : (k === 'arrowright' ? step : 0));
         selected.y = (selected.y || 0) + (k === 'arrowup' ? -step : (k === 'arrowdown' ? step : 0));
         selected._cache = null; selected._bounds = null;
-        pushHistory(); render(); renderObjects();
+        /* Key auto-repeat fires this handler many times a second, and a full
+           snapshot per repeat is a getImageData of every layer plus a stringify
+           of the object list: the history was gone in a second. One entry per
+           burst instead, written 400 ms after the last key. */
+        clearTimeout(S.nudgeTimer);
+        S.nudgeTimer = setTimeout(function () {
+          S.nudgeTimer = null;
+          pushHistory();
+        }, 400);
+        render(); renderObjects();
         return;
       }
     }

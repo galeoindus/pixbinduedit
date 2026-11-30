@@ -5,6 +5,10 @@ so the editor looks the same with the network switched off. Each file here is th
 Latin subset of the family, taken from the publisher's own release and served
 under the SIL Open Font License 1.1.
 
+`OFL.txt` in this folder carries the full licence text and the copyright line
+embedded in each font, which is what the licence asks a redistributor to pass
+on. The editor's own code is MIT licensed (see ../LICENSE).
+
 | File | Family | Weight | Licence |
 | --- | --- | --- | --- |
 | `press-start-2p-400.woff2` | Press Start 2P | 400 | SIL OFL 1.1 |

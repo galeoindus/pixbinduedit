@@ -70,3 +70,21 @@ jobs:
             }
             console.log('manual ok for ' + b.order.length + ' languages');
           "
+
+  browser:
+    # tests/ui.js boots the real editor in Chromium and drives every control. It
+    # was never run by any workflow, so a broken start screen or panel passed CI.
+    # The GitHub runner image ships Chrome, so only the driver is installed.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+      - name: Install the headless test driver
+        run: npm install --no-save puppeteer-core
+      - name: Drive the editor in Chromium
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node tests/ui.js
