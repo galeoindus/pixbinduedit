@@ -213,12 +213,12 @@ tests/nirbhar.test.js  unit tests for js/nirbhar.js
 tests/responsive.test.js  responsive layout, device profile and pointer gesture regression checks
 tests/manual.test.js  checks the English and Hindi manuals cover all twenty tools
 tests/a11y.test.js  accessibility regression checks: names, states, focus, contrast
-tests/ui.js         headless browser test (needs puppeteer-core and Chromium; run by hand)
-scripts/            weekly-audit.mjs (drift checks) and deploy.mjs
-.github/workflows/  ci, deploy, codeql and the daily health run
+tests/ui.js         headless browser test: boots the app and drives every control (run by CI)
+scripts/            weekly-audit.mjs (drift checks), shell-fingerprint.mjs (cache version), deploy.mjs
+.github/workflows/  ci (unit + browser), deploy, codeql and the daily health run
 wrangler.toml       Cloudflare Pages configuration
+_headers            CSP and security headers, applied by Cloudflare Pages
 llms.txt            the machine-readable summary for AI answer engines
-tests/ui.js         headless browser test: boots the app and drives every control
 manifest.json       PWA manifest (installable app)
 404.html            the not-found page — noindex, never crawled into the index
 robots.txt          allows every crawler and names the sitemap
@@ -226,7 +226,9 @@ sitemap.xml         the one canonical URL of the site
 sw.js               service worker caching the app shell for offline use
 js/effects-worker.js  web worker that runs filters, palette and dithering off the main thread
 icons/              app icons: two "any" and two maskable, at 192 and 512 px
-docs/preview.png    screenshot used above
+fonts/OFL.txt       the SIL OFL 1.1 text and each bundled font's copyright line
+docs/preview.png    the desktop screenshot used above
+docs/preview-mobile.png  the phone screenshot the install prompt shows
 docs/NIRBHAR_MANUAL.md  the Nirbhar manual, English + Hindi
 ```
 
