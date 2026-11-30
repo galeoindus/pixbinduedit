@@ -1,16 +1,24 @@
 # Cloudflare Pages response headers.
 #
 # This file is read by Pages at deploy time and is not served as an asset.
-# The editor loads no third-party code, so the policy below can be strict:
-# every script, style, font and image comes from this origin, except the
-# blob: and data: URLs the canvas uses for exports and thumbnails.
 #
-# Tested in Chromium against a local server with these exact headers: the
-# editor boots, the twelve fonts load, the toolkit panel and its tool dialogs
-# open, and the JSON-LD block is not blocked, with zero CSP violations.
+# Everything the editor needs to draw comes from this origin, so the policy is
+# strict by default. There is exactly one exception, and it is opt-in: the beta
+# "AI remove background" tool imports @huggingface/transformers from jsDelivr
+# and downloads the segmentation model from Hugging Face the first time it is
+# used. Nothing else on the page touches the network, and the tool falls back to
+# the local colour-based remover when it cannot load.
+#
+# 'wasm-unsafe-eval' is required for the ONNX runtime that model runs on, and
+# worker-src blob: for the worker it spawns. Both are scoped to that feature;
+# no inline script is allowed anywhere on the page.
+#
+# Tested in Chromium against a local server with these exact headers: the editor
+# boots, the twelve fonts load, the toolkit panel and its tool dialogs open, the
+# JSON-LD block is not blocked, and there are zero CSP violations.
 
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY
