@@ -9,8 +9,10 @@
 #   CLOUDFLARE_API_TOKEN   a token with the "Cloudflare Pages: Edit" permission
 #   CLOUDFLARE_ACCOUNT_ID  the account id on the Workers & Pages page
 #
-# Without them the job skips instead of failing, so the repository stays green
-# for anyone who has not connected an account yet.
+# Without them this job FAILS on main. It used to skip and still report success,
+# so every push from 2026-11-14 onwards went green while the live site stayed on
+# the 13 November build — the drift was invisible for two weeks. A deploy that
+# did not happen is a failure, not a notice.
 
 name: deploy
 
@@ -42,7 +44,8 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=Deploy skipped::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID to publish on every push."
+            echo "::error title=Nothing was published::CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are not set, so this push did not reach the site."
+            exit 1
           fi
 
       - name: Make sure the Pages project exists
@@ -50,7 +53,17 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx --yes wrangler pages project create pixbinduedit --production-branch=main || true
+        run: |
+          # Only "already exists" is benign. A bad token or account id used to be
+          # swallowed here and surfaced later as a confusing "Project not found".
+          out=$(npx --yes wrangler pages project create pixbinduedit --production-branch=main 2>&1) && echo "$out" && exit 0
+          echo "$out"
+          if echo "$out" | grep -qi "already exists"; then
+            echo "project already exists, continuing"
+            exit 0
+          fi
+          echo "::error title=Pages project::could not create or confirm the project"
+          exit 1
 
       - name: Publish to Cloudflare Pages
         if: steps.check.outputs.ready == 'true'

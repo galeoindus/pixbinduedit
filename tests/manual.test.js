@@ -57,3 +57,40 @@ test('the copy that quotes the tool count agrees with the tools that ship', () =
     assert.ok(!index.includes(stale) && !app.includes(stale), 'no stale wording: ' + stale);
   }
 });
+
+/* The in-app manual (js/nirbhar-i18n.js) is parsed by splitting on real
+ * newlines and reading the @@KEY markers. Frame and Grain were appended in a
+ * later pass with `\\n` instead of `\n`, so their four sections sat mid-line
+ * and the parser never saw them: the two tools showed a description and no
+ * how-to. This checks the shape the parser depends on, for every language.
+ */
+test('every language manual is a list of sections the parser can read', () => {
+  global.window = {};
+  /* the earlier test already required the bundle, so drop the cached copy */
+  delete require.cache[require.resolve('../js/nirbhar-i18n.js')];
+  require('../js/nirbhar-i18n.js');
+  const i18n = global.window.PSNirbharI18N;
+  const enTools = Object.keys(i18n.langs.en.tools);
+
+  for (const code of i18n.order) {
+    const text = i18n.langs[code].manual;
+    assert.equal(typeof text, 'string', code + ' has a manual');
+    const lines = text.split('\n');
+    const midLine = lines.filter((l) => l.includes('@@') && !l.startsWith('@@'));
+    assert.deepEqual(midLine, [], code + ': every marker starts its own line');
+
+    for (const id of enTools) {
+      for (const key of ['TOOL_', 'HOW_']) {
+        const marker = '@@' + key + id.toUpperCase();
+        const at = lines.indexOf(marker);
+        assert.ok(at >= 0, code + ' is missing ' + marker);
+        assert.ok((lines[at + 1] || '').trim().length > 20,
+          code + ' has no text under ' + marker);
+      }
+    }
+    for (const key of ['TITLE', 'INTRO', 'START_H', 'TOOLS_H', 'TIPS_H', 'OFFLINE']) {
+      assert.ok(lines.includes('@@' + key), code + ' is missing @@' + key);
+    }
+  }
+  delete global.window;
+});

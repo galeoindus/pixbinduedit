@@ -2,14 +2,16 @@
    Cache-first for the app shell, network-first for everything else.
    The Nirbhar toolkit and the self-hosted fonts are part of the shell, so the
    editor keeps working with the network switched off. */
-const VERSION = 'pixbinduedit-v18';
+const VERSION = 'pixbinduedit-v19';
+/* 'index.html' is the one key for the document. './' used to be listed beside
+   it, so the same page was fetched and stored twice under two keys that then
+   drifted apart: navigations rewrote '/' while the offline fallback still read
+   the copy frozen at install time. */
 const SHELL = [
-  './',
   'index.html',
   'css/style.css',
   'js/core.js',
   'js/nirbhar.js',
-  'js/nirbhar-i18n.js',
   'js/nirbhar-ui.js',
   'js/nirbhar-worker.js',
   'js/app.js',
@@ -50,6 +52,14 @@ self.addEventListener('activate', (event) => {
     caches.keys()
       .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
+      /* js/nirbhar-i18n.js is deliberately not in the shell: it is 440 KB of
+         manuals that most visitors never open, and precaching it made every
+         first visit pay for it. Warming it here, after the shell is ready and
+         the page is interactive, keeps the offline promise without putting it
+         on the critical path. */
+      .then(() => caches.open(VERSION))
+      .then((cache) => cache.add(new Request('js/nirbhar-i18n.js', { cache: 'reload' })))
+      .catch(() => {})
   );
 });
 
@@ -57,6 +67,10 @@ self.addEventListener('activate', (event) => {
 const SHELL_URLS = new Set(SHELL.map((path) => new URL(path, self.location.href).href));
 
 function store(req, res) {
+  /* Never cache an error page: one transient 502 on a navigation would then be
+     served from the cache for as long as the version lives, so the editor would
+     open onto an error offline. */
+  if (!res || !res.ok) return res;
   const copy = res.clone();
   caches.open(VERSION).then((cache) => cache.put(req, copy)).catch(() => {});
   return res;
@@ -76,8 +90,12 @@ self.addEventListener('fetch', (event) => {
   /* The rest of the shell is cache-first: it is the copy that has to be there
      offline. */
   if (!navigation && SHELL_URLS.has(url.href)) {
+    /* A missing script or stylesheet must fail as itself. Answering it with
+       index.html gave the browser an HTML document for a .js request, which it
+       refuses to execute. */
     event.respondWith(
-      caches.match(req).then((hit) => hit || fetch(req).then((res) => store(req, res)).catch(() => caches.match('index.html')))
+      caches.match(req).then((hit) => hit || fetch(req).then((res) => store(req, res))
+        .catch(() => new Response('', { status: 504, statusText: 'offline' })))
     );
     return;
   }

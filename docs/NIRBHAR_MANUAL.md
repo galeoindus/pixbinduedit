@@ -25,7 +25,7 @@ Nirbhar means self-reliant. It is the offline toolbox built into PixbinduEdit: t
 
 Removes the background from a photo, logo or scan and keeps the subject.
 
-*Choose Auto to sample the four corners, or pick a colour to knock out. Raise Tolerance when leftovers remain, and lower it when the subject is being eaten. Edge soften keeps hair and antialiased edges clean, and Clean colour fringes removes the coloured halo. Remove specks and fill holes tidies the result by dropping stray dots and painting over gaps inside the subject. Set New background to a colour or a gradient, and switch on Soft shadow for a product-photo look.*
+*Choose Auto to sample the four corners, Remove white for a scanned page or a logo on white, or pick a colour to knock out. Raise Tolerance when leftovers remain, and lower it when the subject is being eaten. Edge soften keeps hair and antialiased edges clean, and Clean colour fringes removes the coloured halo. Remove specks and fill holes tidies the result by dropping stray dots and painting over gaps inside the subject. Set New background to a colour or a gradient, and switch on Soft shadow for a product-photo look.*
 
 ### ◐ Nirbhar Clear — Photo quality
 
@@ -37,7 +37,7 @@ Improves a photo: white balance, levels, noise, haze, clarity and sharpening.
 
 Enlarges the design two, three, four or eight times without blurring the edges.
 
-*Use Lanczos for photos, Bicubic for smooth graphics and EPX for pixel art, because EPX keeps diagonal steps sharp. Sharpen after adds a little crispness to the enlarged result.*
+*Use Lanczos for photos, Bicubic for smooth graphics, EPX for pixel art and Nearest when you want hard, unsmoothed pixels, because EPX keeps diagonal steps sharp. Sharpen after adds a little crispness to the enlarged result.*
 
 ### ◑ Nirbhar Tone — Print & graphic looks
 

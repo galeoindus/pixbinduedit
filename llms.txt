@@ -30,8 +30,8 @@ any static host.
   maker, sprite-sheet slicer, photo
   enhancer, upscaler, halftone, seamless tiles, palette studio, PDF maker, icon
   and sprite-sheet pack, SVG export, generative art, ID photo sheet, collage,
-  watermark, batch convert) is plain JavaScript with no dependency and no model
-  download.
+  watermark, batch convert, photo frames and film grain) is plain JavaScript
+  with no dependency and no model download.
 - One optional feature reaches the network: **AI remove background (beta)**. The
   first use fetches a segmentation model — about 40 MB, once — from
   `cdn.jsdelivr.net` and Hugging Face. The image is processed locally and is

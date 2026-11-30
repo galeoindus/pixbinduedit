@@ -12,9 +12,15 @@ on:
     branches: [main]
   pull_request:
 
+# The suites run repository code on every pull request, so the token needs no
+# more than read access, and a hung test must not hold a runner for six hours.
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

@@ -16,6 +16,19 @@ const ignored = new Set(['.git', 'node_modules', '.wrangler', 'dist', 'build']);
 const problems = [];
 const notes = [];
 
+/* Width and height from a PNG's IHDR chunk, so a declared "sizes" can be
+   compared with the file itself rather than trusted. */
+function pngSize(file) {
+  try {
+    const buf = readFileSync(file);
+    if (buf.length < 24) return null;
+    if (buf.toString('ascii', 12, 16) !== 'IHDR') return null;
+    return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) };
+  } catch {
+    return null;
+  }
+}
+
 function walk(dir, out = []) {
   for (const item of readdirSync(dir, { withFileTypes: true })) {
     if (ignored.has(item.name)) continue;
@@ -62,9 +75,34 @@ if (!existsSync(manifestPath)) {
     const icons = manifest.icons || [];
     if (icons.length === 0) problems.push('manifest.json declares no icons');
     for (const icon of icons) {
-      if (!existsSync(join(ROOT, icon.src))) problems.push(`manifest icon missing: ${icon.src}`);
+      const file = join(ROOT, icon.src);
+      if (!existsSync(file)) { problems.push(`manifest icon missing: ${icon.src}`); continue; }
+      const real = pngSize(file);
+      if (!real) { problems.push(`manifest icon is not a readable PNG: ${icon.src}`); continue; }
+      const declared = String(icon.sizes || '');
+      if (!declared.split(/\s+/).includes(`${real.w}x${real.h}`)) {
+        problems.push(`manifest icon ${icon.src} declares ${declared || 'no size'} but is ${real.w}x${real.h}`);
+      }
     }
-    notes.push(`${icons.length} manifest icons`);
+    /* "any maskable" on one image is a lie: Android crops a maskable icon to a
+       circle, so the artwork has to be drawn inside the safe zone. */
+    for (const icon of icons) {
+      if (/any\s+maskable/.test(String(icon.purpose || ''))) {
+        problems.push(`manifest icon ${icon.src} claims both "any" and "maskable"`);
+      }
+    }
+    if (!icons.some((i) => /(^|\s)maskable(\s|$)/.test(String(i.purpose || '')))) {
+      problems.push('manifest declares no maskable icon');
+    }
+    for (const shot of manifest.screenshots || []) {
+      const file = join(ROOT, shot.src);
+      if (!existsSync(file)) { problems.push(`manifest screenshot missing: ${shot.src}`); continue; }
+      const real = pngSize(file);
+      if (real && String(shot.sizes) !== `${real.w}x${real.h}`) {
+        problems.push(`manifest screenshot ${shot.src} declares ${shot.sizes} but is ${real.w}x${real.h}`);
+      }
+    }
+    notes.push(`${icons.length} manifest icons, ${(manifest.screenshots || []).length} screenshots`);
   }
 }
 
@@ -84,6 +122,12 @@ if (!existsSync(swPath)) {
   } else {
     const block = sw.slice(start, end);
     const shell = [...block.matchAll(/["']([^"']+)["']/g)].map((m) => m[1]);
+    /* './' and 'index.html' are the same document: two keys for one file drift
+       apart, because navigations rewrite one and the other stays frozen. */
+    const resolved = shell.map((e) => new URL(e, 'https://x/').href);
+    const dupe = resolved.filter((v, i) => resolved.indexOf(v) !== i);
+    if (dupe.length) problems.push(`service worker precaches the same URL twice: ${[...new Set(dupe)].join(', ')}`);
+    if (!/const VERSION = '[^']+'/.test(sw)) problems.push('sw.js has no VERSION string');
     const unique = [...new Set(shell)];
     for (const entry of unique) {
       const clean = entry.replace(/^(\.\/|\/)+/, '');
@@ -109,6 +153,15 @@ if (existsSync(sitemapPath)) {
   /* Indexing hygiene: the canonical, the one sitemap URL and the robots.txt
      Sitemap line all have to name the same address. When they drift, Google
      keeps the old one in its index and a stale link keeps showing up. */
+  /* A lastmod older than the page's own dateModified tells Google the page has
+     not changed since a date it has. */
+  const lastmod = (sitemap.match(/<lastmod>\s*([^<\s]+)\s*<\/lastmod>/) || [])[1];
+  const modified = (html.match(/"dateModified"\s*:\s*"([^"]+)"/) || [])[1];
+  if (!lastmod) problems.push('sitemap.xml has no <lastmod>');
+  else if (!modified) problems.push('index.html has no dateModified in its structured data');
+  else if (lastmod.slice(0, 10) !== modified.slice(0, 10)) {
+    problems.push(`sitemap lastmod ${lastmod} does not match the page's dateModified ${modified}`);
+  }
   const canonical = (html.match(/<link\s+rel=["']canonical["']\s+href=["']([^"']+)["']/i) || [])[1];
   if (!canonical) problems.push('index.html has no canonical link');
   else {
@@ -134,6 +187,18 @@ if (existsSync(sitemapPath)) {
   } else if (!/<meta\s+name=["']robots["'][^>]*noindex/i.test(readFileSync(notFoundPath, 'utf8'))) {
     problems.push('404.html is not marked noindex');
   }
+}
+
+/* 4b. The deployed response headers. Cloudflare Pages reads `_headers` at deploy
+   time; without it the site ships with no CSP and no nosniff. */
+const headersPath = join(ROOT, '_headers');
+if (!existsSync(headersPath)) {
+  problems.push('_headers is missing: the site would be served with no CSP');
+} else {
+  const headers = readFileSync(headersPath, 'utf8');
+  if (!/Content-Security-Policy:/i.test(headers)) problems.push('_headers declares no Content-Security-Policy');
+  if (!/X-Content-Type-Options:\s*nosniff/i.test(headers)) problems.push('_headers declares no X-Content-Type-Options');
+  notes.push('_headers present');
 }
 
 /* 5. Fonts: the editor promises a self-hosted set, so an empty file is a bug. */

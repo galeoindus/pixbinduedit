@@ -141,6 +141,12 @@ upload, no account, no API key and no model download. Open it from the
 | ▥ **Nirbhar Collage** | Several photos on one grid, cells filled or letterboxed |
 | Ⓝ **Nirbhar Seal** | Tiled, angled watermark across the artwork |
 | ⇉ **Nirbhar Batch** | Convert and resize many images at once, delivered as one `.zip` |
+| ▦ **Nirbhar Pixel** | Photo or drawing to real pixel art — fixed grid, small palette, optional dithering |
+| ✧ **Nirbhar Glow** | Neon glow, outer and inner, with an adjustable bloom |
+| ▶ **Nirbhar Motion** | Animated GIF from your layers or from a grid of frames, written byte by byte |
+| ⊞ **Nirbhar Grid** | Sprite-sheet slicer — cut a sheet into frames, or rebuild one |
+| ▣ **Nirbhar Frame** | Border, matte or print frame with rounded corners, drop shadow and a hairline, around the picture or inside it |
+| ⠿ **Nirbhar Grain** | Film grain and vignette, deterministic per Variation |
 
 Every tool shows a live preview, and **Add as new layer** puts the result on a new
 layer, so the original is never destroyed. Results that change the canvas size
@@ -206,6 +212,12 @@ tests/core.test.js  unit tests for js/core.js
 tests/nirbhar.test.js  unit tests for js/nirbhar.js
 tests/responsive.test.js  responsive layout, device profile and pointer gesture regression checks
 tests/manual.test.js  checks the English and Hindi manuals cover all twenty tools
+tests/a11y.test.js  accessibility regression checks: names, states, focus, contrast
+tests/ui.js         headless browser test (needs puppeteer-core and Chromium; run by hand)
+scripts/            weekly-audit.mjs (drift checks) and deploy.mjs
+.github/workflows/  ci, deploy, codeql and the daily health run
+wrangler.toml       Cloudflare Pages configuration
+llms.txt            the machine-readable summary for AI answer engines
 tests/ui.js         headless browser test: boots the app and drives every control
 manifest.json       PWA manifest (installable app)
 404.html            the not-found page — noindex, never crawled into the index
@@ -213,7 +225,7 @@ robots.txt          allows every crawler and names the sitemap
 sitemap.xml         the one canonical URL of the site
 sw.js               service worker caching the app shell for offline use
 js/effects-worker.js  web worker that runs filters, palette and dithering off the main thread
-icons/              app icons (192 and 512 px)
+icons/              app icons: two "any" and two maskable, at 192 and 512 px
 docs/preview.png    screenshot used above
 docs/NIRBHAR_MANUAL.md  the Nirbhar manual, English + Hindi
 ```
@@ -242,8 +254,8 @@ The editor is one page at one address, and the repository keeps it that way:
   sitemap file.
 - `404.html` answers every other path with `noindex, nofollow`, so an old or
   mistyped address never turns into a second indexed page or a stray sitelink.
-  Cloudflare Pages serves it for a missing path when it is listed in
-  `_redirects`; the hosting dashboard sets the rest.
+  Cloudflare Pages serves a root `404.html` automatically for any missing path,
+  with no `_redirects` entry needed.
 - `scripts/weekly-audit.mjs` fails if the canonical, the sitemap and the
   `robots.txt` line stop agreeing, or if `404.html` loses its `noindex`.
 

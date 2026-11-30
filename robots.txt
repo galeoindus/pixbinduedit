@@ -2,10 +2,9 @@
 # with a noindex tag, so nothing here needs to be blocked from crawling:
 # a crawler has to be able to fetch a page to see that it is gone.
 #
-# The only path deliberately excluded is the error page itself, which must never
-# appear in a result of its own.
+# The error page is noindex and answers 404 on its own, so there is nothing to
+# block here: a crawler has to be able to fetch it to see that it is gone.
 User-agent: *
 Allow: /
-Disallow: /404.html
 
 Sitemap: https://pixbinduedit.pages.dev/sitemap.xml

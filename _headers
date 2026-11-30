@@ -1,0 +1,17 @@
+# Cloudflare Pages response headers.
+#
+# This file is read by Pages at deploy time and is not served as an asset.
+# The editor loads no third-party code, so the policy below can be strict:
+# every script, style, font and image comes from this origin, except the
+# blob: and data: URLs the canvas uses for exports and thumbnails.
+#
+# Tested in Chromium against a local server with these exact headers: the
+# editor boots, the twelve fonts load, the toolkit panel and its tool dialogs
+# open, and the JSON-LD block is not blocked, with zero CSP violations.
+
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: geolocation=(), microphone=(), camera=(), payment=(), usb=(), interest-cohort=()

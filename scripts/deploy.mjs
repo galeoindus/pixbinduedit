@@ -25,7 +25,9 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const config = readFileSync(join(ROOT, 'wrangler.toml'), 'utf8');
 const name = (/^\s*name\s*=\s*"([^"]+)"/m.exec(config) || [])[1];
-const branch = (/^\s*production_branch\s*=\s*"([^"]+)"/m.exec(config) || [])[1] || 'main';
+/* wrangler.toml has no production_branch key and Pages does not read one, so
+   the old lookup could never match: the branch is named explicitly instead. */
+const branch = process.env.PAGES_BRANCH || 'main';
 
 if (!name) {
   console.error('wrangler.toml has no name = "…" line; refusing to guess a project name.');

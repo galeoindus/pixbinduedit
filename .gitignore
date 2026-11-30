@@ -1,0 +1,13 @@
+# Test-only dependencies and local tooling.
+#
+# The site itself has no dependencies and no build step: everything in js/, css/,
+# fonts/ and icons/ is hand-written and shipped as-is. tests/ui.js needs
+# puppeteer-core and a Chromium binary, and the deploy script uses wrangler, so
+# these are the only things that ever appear beside the source.
+node_modules/
+package.json
+package-lock.json
+.wrangler/
+dist/
+*.log
+.DS_Store
