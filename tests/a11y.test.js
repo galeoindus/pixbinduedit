@@ -157,3 +157,38 @@ test('the stylesheet draws a focus ring for keyboard users', () => {
   /* the text fields set outline:none, so they need their own rule */
   assert.match(css, /input:focus-visible,\s*select:focus-visible,\s*textarea:focus-visible\s*\{[^}]*outline:/);
 });
+
+test('the manual declares the language it is written in', () => {
+  const ui = readFileSync(require.resolve('../js/nirbhar-ui.js'), 'utf8');
+  /* Without lang, a screen reader reads Hindi and Tamil with the page voice,
+     which is the same class of failure as an unnamed control. */
+  assert.match(ui, /class="nb-manual" lang="/);
+  assert.match(ui, /data-nb-lang="' \+ code \+\s*'" lang="' \+ code \+ '"/);
+});
+
+test('the i18n bundle is fetched on demand, not on every page load', () => {
+  /* 440 KB of manuals used to be a <script> in index.html, so every visitor
+     paid for ten languages before the canvas appeared. */
+  assert.doesNotMatch(html, /<script[^>]+src="js\/nirbhar-i18n\.js"/,
+    'index.html must not load the bundle eagerly');
+  const ui = readFileSync(require.resolve('../js/nirbhar-ui.js'), 'utf8');
+  assert.match(ui, /function loadI18n\(\)/);
+  assert.match(ui, /el\.src = 'js\/nirbhar-i18n\.js'/);
+  assert.match(ui, /function openTool\(id\) \{\s*return loadI18n\(\)/);
+  assert.match(ui, /function openManual\(\) \{\s*return loadI18n\(\)/);
+});
+
+test('the manifest gives maskable icons their own files', () => {
+  /* "any maskable" on one image is a lie: Android crops a maskable icon to a
+     circle, so the artwork has to be redrawn inside the safe zone. */
+  const manifest = JSON.parse(readFileSync(require.resolve('../manifest.json'), 'utf8'));
+  const any = manifest.icons.filter((i) => /(^|\s)any(\s|$)/.test(i.purpose || ''));
+  const maskable = manifest.icons.filter((i) => /(^|\s)maskable(\s|$)/.test(i.purpose || ''));
+  assert.ok(any.length >= 2, 'a plain icon for every size');
+  assert.ok(maskable.length >= 2, 'a maskable icon for every size');
+  for (const icon of manifest.icons) {
+    assert.ok(!/any maskable/.test(icon.purpose || ''), icon.src + ' claims both purposes');
+    assert.ok(require('node:fs').existsSync(require('node:path').join(__dirname, '..', icon.src)),
+      icon.src + ' is missing');
+  }
+});

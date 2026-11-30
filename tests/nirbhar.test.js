@@ -311,10 +311,16 @@ test('collage lays photos on a grid with gaps', () => {
   assert.deepStrictEqual(px(out, 12, 12).slice(0, 3), [255, 0, 0], 'first cell holds the first photo');
 });
 
-test('collage survives a single image and an empty list', () => {
+test('collage survives a single image and refuses an empty list', () => {
   const one = img(8, 8, () => [1, 2, 3]);
   assert.strictEqual(N.collage([one], { cols: 1, cellW: 8, cellH: 8, gap: 0 }).width, 8);
-  assert.strictEqual(N.collage([], {}).width, 1);
+  /* The builders that lay images on a sheet all answer null when there is
+     nothing to lay: a 1x1 placeholder here made every caller test two shapes. */
+  assert.strictEqual(N.collage([], {}), null);
+  assert.strictEqual(N.collage(null, {}), null);
+  assert.strictEqual(N.contactSheet([], {}), null);
+  assert.strictEqual(N.contactSheet(undefined, {}), null);
+  assert.strictEqual(N.encodeGif([], {}), null);
 });
 
 /* --------------------------------------------------- tone and seamless tile */
@@ -537,6 +543,59 @@ test('frameImage never returns a smaller canvas than it was given', () => {
   const src = img(1, 1, () => [9, 9, 9, 255]);
   const out = N.frameImage(src, { width: 2 });
   assert.equal(out.img.width, 5, '1 + 2 on each side');
+});
+
+test('frameImage reads the hairline colour the UI actually sends', () => {
+  const src = img(10, 10, () => [200, 30, 40, 255]);
+  /* nirbhar-ui.js passes `hairlineColor`; the engine used to read only
+     `hairColor`, so every hairline came out the default grey. */
+  const out = N.frameImage(src, { width: 4, color: '#ffffff', hairline: true, hairlineColor: '#ff0000' });
+  assert.deepEqual(px(out.img, 3, 3).slice(0, 3), [255, 0, 0], 'the chosen colour is used');
+});
+
+test('frameImage inset keeps the canvas and cuts the mount out of the picture', () => {
+  const src = img(20, 20, () => [10, 200, 40, 255]);
+  const out = N.frameImage(src, { inset: { x: 5, y: 5, w: 10, h: 10 }, color: '#ffffff' });
+  assert.equal(out.img.width, 20, 'the canvas does not grow');
+  assert.equal(out.img.height, 20);
+  assert.deepEqual(px(out.img, 0, 0).slice(0, 3), [255, 255, 255], 'the band is frame colour');
+  assert.deepEqual(px(out.img, 9, 9).slice(0, 3), [10, 200, 40], 'the selected picture is untouched');
+  assert.ok(/inside/.test(out.note), 'the note says the frame is inside: ' + out.note);
+});
+
+test('frameImage inset puts the hairline on the first row inside the rectangle', () => {
+  const src = img(20, 20, () => [10, 200, 40, 255]);
+  const out = N.frameImage(src, {
+    inset: { x: 4, y: 4, w: 12, h: 12 }, color: '#ffffff',
+    hairline: true, hairlineColor: '#0000ff'
+  });
+  assert.deepEqual(px(out.img, 10, 4).slice(0, 3), [0, 0, 255], 'top edge is the hairline');
+  assert.deepEqual(px(out.img, 10, 8).slice(0, 3), [10, 200, 40], 'the picture below it is clean');
+});
+
+test('frameImage ignores an inset that covers nothing', () => {
+  const src = img(10, 10, () => [1, 2, 3, 255]);
+  const out = N.frameImage(src, { inset: { x: 0, y: 0, w: 0, h: 0 }, width: 2 });
+  assert.equal(out.img.width, 14, 'falls back to the outside frame');
+});
+
+test('grain inside an area leaves everything outside it alone', () => {
+  const src = img(20, 20, () => [120, 120, 120, 255]);
+  const out = N.grain(src, { amount: 80, size: 1, seed: 3, area: { x: 5, y: 5, w: 10, h: 10 } });
+  assert.equal(px(out.img, 1, 1)[0], 120, 'outside the area is untouched');
+  let changed = false;
+  for (let y = 5; y < 15 && !changed; y++) {
+    for (let x = 5; x < 15; x++) {
+      if (px(out.img, x, y)[0] !== 120) { changed = true; break; }
+    }
+  }
+  assert.ok(changed, 'inside the area the grain is applied');
+  assert.ok(/selection/.test(out.note), 'the note says it stayed inside the selection');
+});
+
+test('buildPdf refuses a page list it cannot turn into a document', () => {
+  assert.throws(() => N.buildPdf([], {}), /at least one page/);
+  assert.throws(() => N.buildPdf(null, {}), /at least one page/);
 });
 
 test('grain is deterministic for a seed and leaves transparent pixels alone', () => {

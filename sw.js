@@ -2,7 +2,7 @@
    Cache-first for the app shell, network-first for everything else.
    The Nirbhar toolkit and the self-hosted fonts are part of the shell, so the
    editor keeps working with the network switched off. */
-const VERSION = 'pixbinduedit-v17';
+const VERSION = 'pixbinduedit-v18';
 const SHELL = [
   './',
   'index.html',
@@ -29,7 +29,9 @@ const SHELL = [
   'fonts/cinzel-700.woff2',
   'manifest.json',
   'icons/icon-192.png',
-  'icons/icon-512.png'
+  'icons/icon-512.png',
+  'icons/icon-maskable-192.png',
+  'icons/icon-maskable-512.png'
 ];
 
 /* The shell is fetched with `cache: 'reload'`. A plain addAll is answered from

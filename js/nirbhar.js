@@ -931,6 +931,12 @@
 
   /* pages: [{ jpeg: Uint8Array, width, height }] (JPEG bytes, pixel size) */
   function buildPdf(pages, opts) {
+    /* A PDF with no page is not a PDF: every reader opens it and shows nothing.
+       Refusing here is what turns a silent empty download into a message the
+       caller can put in front of the user. */
+    if (!pages || !pages.length) {
+      throw new Error('buildPdf needs at least one page');
+    }
     opts = opts || {};
     var size = PAGE_SIZES[opts.pageSize] || PAGE_SIZES.a4;
     var landscape = !!opts.landscape;
@@ -1181,7 +1187,9 @@
   function collage(images, opts) {
     opts = opts || {};
     var list = (images || []).filter(Boolean);
-    if (!list.length) return blank(1, 1);
+    /* Same answer as the GIF and sprite-sheet builders: nothing to draw is
+       null, not a 1x1 speck the caller has to test for. */
+    if (!list.length) return null;
     var cols = clamp(opts.cols || Math.ceil(Math.sqrt(list.length)), 1, 8);
     var rows = Math.ceil(list.length / cols);
     var cellW = Math.max(8, Math.round(opts.cellW || Math.min(list[0].width, 800)));
@@ -1699,7 +1707,9 @@
   /* Contact sheet: images laid out on a grid, useful for sprites and proofs. */
   function contactSheet(images, opts) {
     opts = opts || {};
-    if (!images.length) return blank(1, 1);
+    images = (images || []).filter(Boolean);
+    /* null rather than a 1x1 placeholder, matching collage() and encodeGif() */
+    if (!images.length) return null;
     var cols = clamp(opts.cols || Math.ceil(Math.sqrt(images.length)), 1, 20);
     var rows = Math.ceil(images.length / cols);
     var cellW = opts.cellW || Math.max.apply(null, images.map(function (im) { return im.width; }));
@@ -2162,37 +2172,58 @@
    * shadow and hairline. Every other tool in this toolkit works on the pixels
    * inside the picture; this one is the only way to get a margin around it
    * without leaving the page for a layout app.
+   *
+   * Two placements, because a margin can be added or cut:
+   *   outside (default) — the canvas grows and the mount goes around the photo
+   *   inset             — the canvas stays the same size and the mount is cut
+   *                       out of the photo itself, which is what framing a
+   *                       selection needs
    */
+
+  /* coverage of an anti-aliased rounded rectangle, 0..1 per pixel */
+  function roundedCover(x, y, rx, ry, rw, rh, r) {
+    if (x < rx || y < ry || x >= rx + rw || y >= ry + rh) return 0;
+    if (r <= 0) return 1;
+    var dx = 0, dy = 0;
+    if (x < rx + r) dx = rx + r - x; else if (x > rx + rw - r) dx = x - (rx + rw - r);
+    if (y < ry + r) dy = ry + r - y; else if (y > ry + rh - r) dy = y - (ry + rh - r);
+    if (dx === 0 || dy === 0) return 1;
+    var d = Math.sqrt(dx * dx + dy * dy);
+    if (d <= r - 0.5) return 1;
+    if (d >= r + 0.5) return 0;
+    return r + 0.5 - d;
+  }
+
   function frameImage(img, o) {
     o = o || {};
-    var pad = Math.max(0, Math.round(o.width == null
-      ? Math.round(Math.min(img.width, img.height) * 0.05) : o.width));
     var radius = Math.max(0, Math.round(o.radius || 0));
     var shadow = Math.max(0, Math.round(o.shadow || 0));
     var col = hexToRgb(o.color || '#ffffff');
-    /* `hairline` is a switch and `hairColor` is its colour: the UI sends both,
-       and passing the boolean straight into hexToRgb would read "true" as a
-       colour and paint the mount black. A string is still accepted so a caller
-       can name the colour in one option. */
+    /* `hairline` is a switch and the colour is its own option. The UI sends
+       `hairlineColor` and older callers sent `hairColor`; both are read here,
+       because passing the boolean straight into hexToRgb would read "true" as
+       a colour and paint the mount black. A string is still accepted so a
+       caller can name the colour in one option. */
     var hair = typeof o.hairline === 'string' ? hexToRgb(o.hairline)
-      : (o.hairline ? hexToRgb(o.hairColor || o.hairColor2 || '#c8ccd4') : null);
+      : (o.hairline ? hexToRgb(o.hairlineColor || o.hairColor || o.hairColor2 || '#c8ccd4') : null);
+
+    /* An inset frame works on a rectangle inside the picture, so the caller can
+       hand it the selection. A rectangle that covers nothing is ignored rather
+       than drawing an empty band. */
+    if (o.inset && o.inset.w > 0 && o.inset.h > 0) {
+      var rect = {
+        x: Math.round(o.inset.x || 0), y: Math.round(o.inset.y || 0),
+        w: Math.round(o.inset.w), h: Math.round(o.inset.h)
+      };
+      return frameInset(img, rect, col, hair, radius, shadow);
+    }
+
+    var pad = Math.max(0, Math.round(o.width == null
+      ? Math.round(Math.min(img.width, img.height) * 0.05) : o.width));
     var off = pad + shadow;
     var W = img.width + off * 2, H = img.height + off * 2;
     var out = blank(W, H);
-
-    /* coverage of an anti-aliased rounded rectangle, 0..1 per pixel */
-    function cover(x, y, rx, ry, rw, rh, r) {
-      if (x < rx || y < ry || x >= rx + rw || y >= ry + rh) return 0;
-      if (r <= 0) return 1;
-      var dx = 0, dy = 0;
-      if (x < rx + r) dx = rx + r - x; else if (x > rx + rw - r) dx = x - (rx + rw - r);
-      if (y < ry + r) dy = ry + r - y; else if (y > ry + rh - r) dy = y - (ry + rh - r);
-      if (dx === 0 || dy === 0) return 1;
-      var d = Math.sqrt(dx * dx + dy * dy);
-      if (d <= r - 0.5) return 1;
-      if (d >= r + 0.5) return 0;
-      return r + 0.5 - d;
-    }
+    var cover = roundedCover;
 
     /* the shadow first, so the frame paints over it */
     if (shadow > 0) {
@@ -2277,6 +2308,81 @@
     };
   }
 
+  /* The inset placement: the mount is cut out of the picture, so the canvas
+     keeps its size and the photo keeps its framing. Used for "frame this
+     selection" — pass the selection rectangle as `inset`. */
+  function frameInset(img, rect, col, hair, radius, shadow) {
+    var W = img.width, H = img.height;
+    var out = clone(img);
+    var ix = rect.x, iy = rect.y, iw = rect.w, ih = rect.h;
+    function inner(x, y) { return roundedCover(x, y, ix, iy, iw, ih, radius); }
+
+    /* the shadow falls outward onto the picture, under the band */
+    if (shadow > 0) {
+      var mask = new Float32Array(W * H);
+      for (var y0 = 0; y0 < H; y0++) {
+        for (var x0 = 0; x0 < W; x0++) mask[y0 * W + x0] = inner(x0, y0);
+      }
+      var blur = boxBlurAlpha(mask, W, H, Math.max(1, Math.round(shadow)));
+      var dyOff = Math.round(shadow * 0.55);
+      for (var y1 = 0; y1 < H; y1++) {
+        var sy = y1 - dyOff;
+        if (sy < 0 || sy >= H) continue;
+        for (var x1 = 0; x1 < W; x1++) {
+          var a = blur[sy * W + x1] * 0.5 * (1 - inner(x1, y1));
+          if (a <= 0.002) continue;
+          var i1 = (y1 * W + x1) * 4;
+          out.data[i1] = out.data[i1] * (1 - a);
+          out.data[i1 + 1] = out.data[i1 + 1] * (1 - a);
+          out.data[i1 + 2] = out.data[i1 + 2] * (1 - a);
+        }
+      }
+    }
+
+    /* the band between the picture edge and the inset rectangle */
+    for (var y2 = 0; y2 < H; y2++) {
+      for (var x2 = 0; x2 < W; x2++) {
+        var c = 1 - inner(x2, y2);
+        if (c <= 0) continue;
+        var i2 = (y2 * W + x2) * 4;
+        out.data[i2] = out.data[i2] * (1 - c) + col[0] * c;
+        out.data[i2 + 1] = out.data[i2 + 1] * (1 - c) + col[1] * c;
+        out.data[i2 + 2] = out.data[i2 + 2] * (1 - c) + col[2] * c;
+        out.data[i2 + 3] = clamp(out.data[i2 + 3] * (1 - c) + 255 * c, 0, 255);
+      }
+    }
+
+    /* the hairline sits on the first pixel row inside the inset rectangle */
+    if (hair) {
+      for (var y3 = iy; y3 < iy + ih; y3++) {
+        if (y3 < 0 || y3 >= H) continue;
+        for (var k = 0; k < 2; k++) {
+          var x3 = k === 0 ? ix : ix + iw - 1;
+          if (x3 < 0 || x3 >= W || inner(x3, y3) < 0.5) continue;
+          var iv = (y3 * W + x3) * 4;
+          out.data[iv] = hair[0]; out.data[iv + 1] = hair[1];
+          out.data[iv + 2] = hair[2]; out.data[iv + 3] = 255;
+        }
+      }
+      for (var x4 = ix; x4 < ix + iw; x4++) {
+        if (x4 < 0 || x4 >= W) continue;
+        for (var j = 0; j < 2; j++) {
+          var y4 = j === 0 ? iy : iy + ih - 1;
+          if (y4 < 0 || y4 >= H || inner(x4, y4) < 0.5) continue;
+          var ih2 = (y4 * W + x4) * 4;
+          out.data[ih2] = hair[0]; out.data[ih2 + 1] = hair[1];
+          out.data[ih2 + 2] = hair[2]; out.data[ih2 + 3] = 255;
+        }
+      }
+    }
+
+    return {
+      img: out,
+      note: W + '×' + H + ' · frame inside the picture' +
+        (radius ? ' · ' + radius + 'px corners' : '') + (shadow ? ' · shadow' : '')
+    };
+  }
+
   /* --------------------------------------------------- 20. Nirbhar Grain
    * Film grain and a vignette, both deterministic for a given seed. The grain
    * is drawn per cell rather than per pixel so it survives being looked at on
@@ -2289,6 +2395,12 @@
     var size = Math.max(1, Math.round(o.size || 1));
     var vignette = clamp(o.vignette == null ? 0 : o.vignette, 0, 100) / 100;
     var rnd = mulberry32((o.seed == null ? 7 : o.seed) >>> 0);
+    /* `area` limits the grain to a rectangle — the selection, when there is
+       one — so a photo can be grained inside a box and left clean outside it. */
+    var area = (o.area && o.area.w > 0 && o.area.h > 0) ? {
+      x: Math.round(o.area.x || 0), y: Math.round(o.area.y || 0),
+      w: Math.round(o.area.w), h: Math.round(o.area.h)
+    } : null;
     var w = img.width, h = img.height, d = img.data;
     var out = clone(img);
     var gw = Math.ceil(w / size), gh = Math.ceil(h / size);
@@ -2298,8 +2410,10 @@
     var cx = w / 2, cy = h / 2;
     var maxD = Math.sqrt(cx * cx + cy * cy) || 1;
     for (var y = 0; y < h; y++) {
+      if (area && (y < area.y || y >= area.y + area.h)) continue;
       var rowBase = Math.floor(y / size) * gw;
       for (var x = 0; x < w; x++) {
+        if (area && (x < area.x || x >= area.x + area.w)) continue;
         var p = (y * w + x) * 4;
         if (d[p + 3] === 0) continue;
         var g = noise[rowBase + Math.floor(x / size)];
@@ -2317,14 +2431,15 @@
     return {
       img: out,
       note: Math.round(amount * 100) + '% grain · ' + size + 'px' +
-        (vignette > 0 ? ' · ' + Math.round(vignette * 100) + '% vignette' : '')
+        (vignette > 0 ? ' · ' + Math.round(vignette * 100) + '% vignette' : '') +
+        (area ? ' · inside the selection' : '')
     };
   }
 
   /* ------------------------------------------------------------------ exports */
 
   return {
-    version: '1.2.0',
+    version: '1.3.0',
     clamp: clamp,
     hexToRgb: hexToRgb,
     rgbToHex: rgbToHex,

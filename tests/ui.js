@@ -709,7 +709,10 @@ const check = (name, ok, detail) => {
   check('nirbhar apply adds a layer', nbAfter.layers === nbLayersBefore + 1, JSON.stringify(nbAfter));
   check('nirbhar cut clears the background', nbAfter.corner < 40 && nbAfter.centre > 200, JSON.stringify(nbAfter));
   await page.evaluate(() => document.getElementById('nb-manual').click());
-  await new Promise(r => setTimeout(r, 400));
+  /* the i18n bundle is fetched on demand now, so the manual appears once it
+     has landed rather than on the next tick */
+  await page.waitForSelector('.nb-manual', { timeout: 10000 });
+  await new Promise(r => setTimeout(r, 200));
   const nbManual = await page.evaluate(() => ({
     langs: document.querySelectorAll('[data-nb-lang]').length,
     tools: document.querySelectorAll('.nb-manual-tool').length
@@ -732,6 +735,7 @@ const check = (name, ok, detail) => {
   await page.evaluate(() => document.querySelector('.nb-overlay [data-close]').click());
   await new Promise(r => setTimeout(r, 150));
   await page.evaluate(() => document.getElementById('nb-manual').click());
+  await page.waitForSelector('[data-nb-lang="hi"]', { timeout: 10000 });
   await page.evaluate(() => document.querySelector('[data-nb-lang="hi"]').click());
   await new Promise(r => setTimeout(r, 250));
   const nbHindi = await page.evaluate(() => document.querySelector('.nb-manual h4').textContent);

@@ -520,13 +520,17 @@
 <div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
 <!-- `defer` on every module: they are already at the end of <body>, but the
-     parser still stops to fetch and execute each one in turn, and the 400 KB
-     i18n bundle sits in that chain before app.js runs. With `defer` they
+     parser still stops to fetch and execute each one in turn. With `defer` they
      download in parallel and execute in order after parsing, which is what the
-     dependency order needs anyway (core → nirbhar → i18n → app → ui). -->
+     dependency order needs anyway (core → nirbhar → app → ui).
+
+     js/nirbhar-i18n.js is deliberately NOT here. It is 440 KB of ten languages
+     and their manuals, and almost nobody opens the manual, so nirbhar-ui.js
+     fetches it on first use (the Nirbhar panel, a tool, or the manual) instead
+     of making every visitor pay for it before the canvas appears. It is still
+     in the service-worker shell, so the toolkit keeps working offline. -->
 <script defer src="js/core.js"></script>
 <script defer src="js/nirbhar.js"></script>
-<script defer src="js/nirbhar-i18n.js"></script>
 <script defer src="js/app.js"></script>
 <script defer src="js/nirbhar-ui.js"></script>
 </body>

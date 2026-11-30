@@ -133,13 +133,13 @@ Cuts an existing sprite sheet into single frames and packs them into a .zip.
 
 Puts a border, matte or print frame around the picture, with optional rounded corners, a drop shadow and a hairline.
 
-*Frame width sets the margin in pixels, Frame colour paints it, and Rounded corners softens the outer edge. Drop shadow lifts the frame off the page, and the hairline draws a thin line just inside the picture the way a print mount is cut. The result opens as a new document, because the frame is outside the original pixels.*
+*Where the frame goes picks the placement. Around the picture grows the canvas and puts the mount outside the photo; Inside the picture keeps the canvas exactly as it is and cuts the mount out of the photo, which is how you frame a selection — draw a selection first and the band follows it, otherwise the tool uses an 8% margin. Frame width sets the margin in pixels, Frame colour paints it, and Rounded corners softens the outer edge. Drop shadow lifts the frame off the page, and the hairline draws a thin line just inside the picture the way a print mount is cut. Around the picture opens the result as a new document, because the frame is outside the original pixels; Inside the picture adds a layer of the same size.*
 
 ### ⠿ Nirbhar Grain — Film grain & vignette
 
 Adds film grain and a vignette, the way an old lens and film stock would.
 
-*Grain strength sets how much noise is added, Grain size sets how coarse it is from one pixel up, and Vignette darkens the corners. Variation changes the random pattern without changing anything else. The grain is deterministic, so the same Variation always gives the same picture — useful when you want two exports to match.*
+*Grain strength sets how much noise is added, Grain size sets how coarse it is from one pixel up, and Vignette darkens the corners. Variation changes the random pattern without changing anything else. Only inside the selection limits the grain to the rectangle you selected, so the rest of the picture stays clean. The grain is deterministic, so the same Variation always gives the same picture — useful when you want two exports to match.*
 
 
 ### What each tool is built from
@@ -163,7 +163,7 @@ the pixels, written for this project:
 | Collage | cover or contain crop into a fixed grid, with gaps and a background colour | no drag-and-drop reordering; photos land in the order you add them |
 | Seal | text rasterised by the browser, then rotated and tiled with alpha | — |
 | Batch | Lanczos resize plus the browser's own JPEG/PNG/WebP encoder, packed with a hand-written store-only ZIP writer | — |
-| Frame | alpha-composited rounded-rect coverage, a box-blurred shadow mask, then the picture centred inside | the frame adds pixels, so the output is larger than the input |
+| Frame | alpha-composited rounded-rect coverage, a box-blurred shadow mask, then the picture centred inside — or, in the inset placement, the same coverage subtracted from the picture | the outside frame adds pixels, so the output is larger than the input; the inset frame keeps the canvas |
 | Grain | seeded per-cell noise added on luminance, with a radial vignette | it is added noise, not scanned film texture |
 
 ### What was studied to build it
@@ -343,13 +343,13 @@ markers, and translate the text between them. Nothing else has to change.
 
 तस्वीर के चारों ओर बॉर्डर, मैट या प्रिंट फ्रेम लगाता है, साथ में चाहें तो गोल कोने, ड्रॉप शैडो और एक पतली हेयरलाइन।
 
-*Frame width पिक्सल में मार्जिन सेट करता है, Frame colour उसे रंगता है, और Rounded corners बाहरी किनारे को मुलायम करता है। Drop shadow फ्रेम को पेज से उठा देता है, और हेयरलाइन तस्वीर के ठीक अंदर एक पतली लाइन खींचती है, जैसे प्रिंट माउंट काटा जाता है। रिज़ल्ट एक नए डॉक्युमेंट के रूप में खुलता है, क्योंकि फ्रेम ओरिजिनल पिक्सल के बाहर होता है।*
+*Where the frame goes तय करता है कि फ्रेम कहाँ बनेगा। Around the picture कैनवास को बड़ा करता है और माउंट तस्वीर के बाहर लगाता है; Inside the picture कैनवास को वैसा ही रखता है और माउंट तस्वीर में से ही काटता है, यानी चयन (selection) को फ्रेम करने के लिए — पहले चयन बनाएं तो बॉर्डर उसी के चारों ओर बनता है, वरना टूल 8% मार्जिन लेता है। Frame width पिक्सल में मार्जिन सेट करता है, Frame colour उसे रंगता है, और Rounded corners बाहरी किनारे को मुलायम करता है। Drop shadow फ्रेम को पेज से उठा देता है, और हेयरलाइन तस्वीर के ठीक अंदर एक पतली लाइन खींचती है, जैसे प्रिंट माउंट काटा जाता है। Around the picture रिज़ल्ट को नए डॉक्युमेंट के रूप में खोलता है, क्योंकि फ्रेम ओरिजिनल पिक्सल के बाहर होता है; Inside the picture उसी आकार की एक नई लेयर जोड़ता है।*
 
 ### ⠿ Nirbhar Grain — फ़िल्म ग्रेन और विग्नेट
 
 फ़िल्म ग्रेन और विग्नेट जोड़ता है, जैसे पुराना लेंस और फ़िल्म स्टॉक करते हैं।
 
-*Grain strength तय करता है कि कितना नॉइज़ जोड़ना है, Grain size तय करता है कि यह एक पिक्सल से कितना मोटा हो, और Vignette कोनों को गहरा करता है। Variation रैंडम पैटर्न बदलता है, बाकी कुछ नहीं। ग्रेन तय (deterministic) है, इसलिए वही Variation हमेशा वही तस्वीर देता है — दो एक्सपोर्ट एक जैसे चाहिए तो यह काम आता है।*
+*Grain strength तय करता है कि कितना नॉइज़ जोड़ना है, Grain size तय करता है कि यह एक पिक्सल से कितना मोटा हो, और Vignette कोनों को गहरा करता है। Variation रैंडम पैटर्न बदलता है, बाकी कुछ नहीं। Only inside the selection ग्रेन को सिर्फ़ चुने हुए आयत में रखता है, बाकी तस्वीर साफ़ रहती है। ग्रेन तय (deterministic) है, इसलिए वही Variation हमेशा वही तस्वीर देता है — दो एक्सपोर्ट एक जैसे चाहिए तो यह काम आता है।*
 
 
 ### टिप्स

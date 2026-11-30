@@ -156,8 +156,10 @@ The whole toolkit is three files, all plain JavaScript with no dependency:
 `js/nirbhar.js` (the maths, runnable in Node), `js/nirbhar-ui.js` (the panel and
 dialogs) and `js/nirbhar-worker.js`, which runs the heavy tools off the main
 thread so a large canvas never freezes the editor. The translations live in
-`js/nirbhar-i18n.js`. Open the panel from the **Nirbhar** tab, the file menu or
-by pressing `N`.
+`js/nirbhar-i18n.js` — 440 KB of ten languages and their manuals, which is why
+it is fetched the first time you open the panel, a tool or the manual rather
+than on every page load; until it arrives the panel shows its English names.
+Open the panel from the **Nirbhar** tab, the file menu or by pressing `N`.
 
 ## Getting started
 
@@ -197,7 +199,7 @@ js/core.js          pure image routines: colour maths, effects, dithering, 3D, p
 js/nirbhar.js       the Nirbhar engine: cutout, enhance, upscale, PDF, ICO, SVG, generative art (no DOM)
 js/nirbhar-ui.js    Nirbhar panel, tool dialogs and the manual
 js/nirbhar-worker.js  runs the heavy Nirbhar tools off the main thread
-js/nirbhar-i18n.js  the manual in ten languages
+js/nirbhar-i18n.js  the manual in ten languages, fetched on first use (440 KB)
 js/app.js           editor: tools, layers, text styling, stickers, history, file IO
 fonts/              the twelve web fonts, self-hosted (no font CDN)
 tests/core.test.js  unit tests for js/core.js

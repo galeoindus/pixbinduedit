@@ -14,6 +14,41 @@
   var I18N = window.PSNirbharI18N || { order: ['en'], names: { en: 'English' }, langs: { en: {} } };
   var LANG_KEY = 'pixbinduedit.nirbhar.lang';
 
+  /* ------------------------------------------------------------ i18n loader
+   * The bundle is ten languages and their manuals, about 440 KB, and most of
+   * it is manual prose. It used to be a plain <script> in index.html, so every
+   * visitor downloaded all of it before drawing a pixel while almost nobody
+   * opens the manual. It is now fetched on first use — the panel, a tool
+   * dialog, the manual, or a language switch. Until it lands, the English
+   * names in TOOLS are what the panel shows, so nothing waits on it. The file
+   * stays in the service-worker shell, so this works offline too.
+   */
+  var i18nPromise = null;
+
+  function adoptI18n() {
+    if (!window.PSNirbharI18N) return false;
+    I18N = window.PSNirbharI18N;
+    lang = currentLang();
+    buildHub();
+    return true;
+  }
+
+  function loadI18n() {
+    if (window.PSNirbharI18N) return Promise.resolve(true);
+    if (i18nPromise) return i18nPromise;
+    i18nPromise = new Promise(function (resolve) {
+      var el = document.createElement('script');
+      el.src = 'js/nirbhar-i18n.js';
+      el.async = true;
+      el.onload = function () { resolve(adoptI18n()); };
+      /* A missing bundle is not worth blocking on: the English strings are in
+         this file and in the engine, so the toolkit still works. */
+      el.onerror = function () { i18nPromise = null; resolve(false); };
+      document.head.appendChild(el);
+    });
+    return i18nPromise;
+  }
+
   function app() { return window.PSApp || null; }
   function byId(id) { return document.getElementById(id); }
 
@@ -766,6 +801,8 @@
       id: 'frame', icon: '▣', name: 'Nirbhar Frame', tag: 'Border & matte',
       source: 'design', newDoc: true,
       fields: [
+        { k: 'place', t: 'select', def: 'outside', label: 'Where the frame goes',
+          opts: [['outside', 'Around the picture (adds a margin)'], ['inset', 'Inside the picture (keeps its size)']] },
         { k: 'width', t: 'range', def: 40, min: 0, max: 240, step: 2, label: 'Frame width (px)' },
         { k: 'color', t: 'color', def: '#ffffff', label: 'Frame colour' },
         { k: 'radius', t: 'range', def: 0, min: 0, max: 80, step: 1, label: 'Rounded corners' },
@@ -775,14 +812,25 @@
       ],
       run: function (img, v, scale) {
         var k = scale || 1;
-        return N.frameImage(img, {
+        var opts = {
           width: Math.round(v.width * k),
           color: v.color,
           radius: Math.round(v.radius * k),
           shadow: Math.round(v.shadow * k),
           hairline: v.hairline,
           hairlineColor: v.hairColor
-        });
+        };
+        /* "Inside the picture" frames the selection when there is one, and an
+           8% margin when there is not, so the tool always shows a result. */
+        if (v.place === 'inset') {
+          var sel = selectionRect(k);
+          opts.width = 0;
+          opts.inset = sel || {
+            x: Math.round(img.width * 0.08), y: Math.round(img.height * 0.08),
+            w: Math.round(img.width * 0.84), h: Math.round(img.height * 0.84)
+          };
+        }
+        return N.frameImage(img, opts);
       }
     },
     {
@@ -792,15 +840,36 @@
         { k: 'amount', t: 'range', def: 35, min: 0, max: 100, step: 5, label: 'Grain strength %' },
         { k: 'size', t: 'range', def: 1, min: 1, max: 6, step: 1, label: 'Grain size (px)' },
         { k: 'vignette', t: 'range', def: 0, min: 0, max: 100, step: 5, label: 'Vignette %' },
-        { k: 'seed', t: 'range', def: 7, min: 0, max: 200, step: 1, label: 'Variation' }
+        { k: 'seed', t: 'range', def: 7, min: 0, max: 200, step: 1, label: 'Variation' },
+        { k: 'onlySel', t: 'check', def: false, label: 'Only inside the selection' }
       ],
-      run: function (img, v) {
-        return N.grain(img, {
+      run: function (img, v, scale) {
+        var opts = {
           amount: v.amount, size: v.size, vignette: v.vignette, seed: v.seed
-        });
+        };
+        /* the selection limits the grain instead of the whole canvas */
+        if (v.onlySel) {
+          var area = selectionRect(scale || 1);
+          if (area) opts.area = area;
+        }
+        return N.grain(img, opts);
       }
     }
   ];
+
+  /* The editor's rectangular selection, scaled to the image a tool is given,
+     or null when nothing is selected. Tools that can work inside a selection
+     use this rather than reaching into the editor state themselves. */
+  function selectionRect(scale) {
+    var a = app();
+    var sel = a && a.state && a.state.sel;
+    if (!sel || !(sel.w > 0) || !(sel.h > 0)) return null;
+    var k = scale || 1;
+    return {
+      x: Math.round(sel.x * k), y: Math.round(sel.y * k),
+      w: Math.round(sel.w * k), h: Math.round(sel.h * k)
+    };
+  }
 
   /* Every visible layer becomes one animation frame, drawn at the size the
      caller asked for so the same code serves the thumbnail preview and the
@@ -960,7 +1029,14 @@
     if (e.key === 'Escape') { e.stopPropagation(); closeDialog(); }
   }
 
+  /* Both dialogs need the bundle for the tool descriptions and the manual, so
+     they load it first; the click that opened them keeps the panel responsive
+     because nothing else on the page waits for it. */
   function openTool(id) {
+    return loadI18n().then(function () { return openToolNow(id); });
+  }
+
+  function openToolNow(id) {
     var tool = null;
     TOOLS.forEach(function (t) { if (t.id === id) tool = t; });
     if (!tool) return;
@@ -1247,11 +1323,13 @@
     var en = parseManual((I18N.langs.en || {}).manual || '');
     var get = function (k) { return m[k] || en[k] || ''; };
 
-    var html = '<div class="nb-manual">';
+    /* lang on the wrapper, so a screen reader pronounces Hindi as Hindi and
+       Tamil as Tamil instead of reading every language with the page voice */
+    var html = '<div class="nb-manual" lang="' + escHtml(lang) + '">';
     html += '<div class="nb-manual-langs">';
     I18N.order.forEach(function (code) {
-      html += '<button class="nb-langbtn' + (code === lang ? ' on' : '') + '" data-nb-lang="' + code + '">' +
-        (I18N.names[code] || code) + '</button>';
+      html += '<button class="nb-langbtn' + (code === lang ? ' on' : '') + '" data-nb-lang="' + code +
+        '" lang="' + code + '">' + (I18N.names[code] || code) + '</button>';
     });
     html += '</div>';
     html += '<h4>' + (get('TITLE') || 'Nirbhar manual') + '</h4>';
@@ -1284,6 +1362,10 @@
   }
 
   function openManual() {
+    return loadI18n().then(openManualNow);
+  }
+
+  function openManualNow() {
     closeDialog();
     var overlay = document.createElement('div');
     overlay.className = 'overlay nb-overlay';
@@ -1323,9 +1405,19 @@
     buildHub();
     var card = byId('start-nirbhar');
     if (card) card.onclick = function () {
+      loadI18n();
       var a = app();
       if (a) a.openTab('nirbhar');
     };
+    /* Opening the panel is the moment the toolkit's own words are needed, so
+       that is when the bundle starts downloading. The tab and the file-menu
+       entry are both wired, because either one opens it. */
+    ['tab-nirbhar', 'm-nirbhar'].forEach(function (id) {
+      var el = byId(id);
+      if (el) el.addEventListener('click', function () { loadI18n(); });
+    });
+    var hub = byId('nirbhar-hub');
+    if (hub) hub.addEventListener('click', function () { loadI18n(); });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
@@ -1334,6 +1426,9 @@
   window.PSNirbharUI = {
     openTool: openTool,
     openManual: openManual,
+    /* exposed so a test can prove the bundle is fetched on demand */
+    loadI18n: loadI18n,
+    get i18nLoaded() { return !!window.PSNirbharI18N; },
     tools: TOOLS,
     setLanguage: setLang,
     get language() { return lang; },
