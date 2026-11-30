@@ -84,3 +84,76 @@ test('the dialog markup app.js builds names its fields too', () => {
   const unassociated = ls.filter((l) => !/\bfor="/.test(l.attrs));
   assert.deepEqual(unassociated.map((l) => l.text), [], 'dialog labels without a for attribute');
 });
+
+/* --------------------------------------------------- dialog and control state
+ *
+ * These cover the fixes made in this pass. Each one failed before it, measured
+ * in Chromium: the toast had no live region, the quickbar toggles reported
+ * aria-pressed: null, the dialog left focus on <body>, the tab strip had no
+ * tabpanel and no roving tabindex, and a focused button drew no ring.
+ */
+
+test('the toast is a polite live region, so its messages are announced', () => {
+  const m = html.match(/<div id="toast"([^>]*)>/);
+  assert.ok(m, '#toast is still in the page');
+  assert.match(m[1], /role="status"/);
+  assert.match(m[1], /aria-live="polite"/);
+  assert.match(m[1], /aria-atomic="true"/);
+});
+
+test('every quickbar toggle reports its pressed state', () => {
+  const toggles = [...html.matchAll(/<button class="q-toggle[^"]*" id="([^"]+)"([^>]*)>/g)];
+  assert.ok(toggles.length >= 6, 'the quickbar still carries its toggles (' + toggles.length + ')');
+  const missing = toggles.filter((m) => !/aria-pressed="(true|false)"/.test(m[2])).map((m) => m[1]);
+  assert.deepEqual(missing, [], 'toggles with no aria-pressed');
+  /* and app.js must keep it in step, not just the markup */
+  assert.match(app, /function setToggle\(btn, on\)/);
+  assert.match(app, /btn\.setAttribute\('aria-pressed', on \? 'true' : 'false'\)/);
+});
+
+test('icon-only buttons carry an accessible name', () => {
+  const iconButtons = [...html.matchAll(/<button class="icon-btn" id="([^"]+)"([^>]*)>/g)];
+  assert.ok(iconButtons.length >= 4, 'the top bar still has its icon buttons');
+  const unnamed = iconButtons.filter((m) => !/aria-label="[^"]+"/.test(m[2])).map((m) => m[1]);
+  assert.deepEqual(unnamed, [], 'icon buttons with no aria-label');
+});
+
+test('the file menu button reports whether the menu is open', () => {
+  const m = html.match(/<button class="icon-btn" id="btn-menu"([^>]*)>/);
+  assert.ok(m, '#btn-menu is still in the top bar');
+  assert.match(m[1], /aria-expanded="false"/);
+  /* aria-haspopup is deliberately NOT set: the popup is a disclosure, not an
+     ARIA menu, and claiming a menu without arrow-key navigation is worse than
+     a plain button for a screen-reader user. */
+  assert.doesNotMatch(m[1], /aria-haspopup/);
+  assert.doesNotMatch(html, /role="menu"/);
+  assert.match(app, /btn\.setAttribute\('aria-expanded', open \? 'true' : 'false'\)/);
+});
+
+test('the dialog builder makes a labelled modal that holds focus', () => {
+  assert.match(app, /role="dialog" aria-modal="true" aria-labelledby="/);
+  assert.match(app, /function focusables\(root\)/);
+  assert.match(app, /if \(e\.shiftKey && document\.activeElement === first\)/);
+  assert.match(app, /if \(opener && opener\.focus && document\.contains\(opener\)\) opener\.focus\(\)/);
+});
+
+test('every tab names its panel and the panel is a tabpanel', () => {
+  const tabs = [...html.matchAll(/<button class="tab[^"]*" role="tab" id="([^"]+)"[^>]*aria-controls="([^"]+)"/g)];
+  assert.ok(tabs.length >= 8, 'the strip still has its tabs (' + tabs.length + ')');
+  for (const [, tabId, panelId] of tabs) {
+    assert.ok(html.includes('id="' + panelId + '"'), tabId + ' points at a missing panel');
+  }
+  const panels = [...html.matchAll(/<section class="pane[^"]*" id="([^"]+)" role="tabpanel" aria-labelledby="([^"]+)"/g)];
+  assert.equal(panels.length, tabs.length, 'every panel is a tabpanel with a label');
+  /* roving tabindex: exactly one tab is in the Tab sequence */
+  const zero = [...html.matchAll(/role="tab"[^>]*tabindex="0"/g)];
+  assert.equal(zero.length, 1, 'exactly one tab starts in the Tab order');
+  assert.match(app, /b\.setAttribute\('tabindex', on \? '0' : '-1'\)/);
+});
+
+test('the stylesheet draws a focus ring for keyboard users', () => {
+  const css = readFileSync(require.resolve('../css/style.css'), 'utf8');
+  assert.match(css, /:focus-visible\s*\{[^}]*outline:\s*2px solid/);
+  /* the text fields set outline:none, so they need their own rule */
+  assert.match(css, /input:focus-visible,\s*select:focus-visible,\s*textarea:focus-visible\s*\{[^}]*outline:/);
+});

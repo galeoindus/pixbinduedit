@@ -1822,7 +1822,11 @@
 
   function pixelate(img, o) {
     o = o || {};
-    var block = Math.max(1, Math.round(o.block || 8));
+    /* The block can never be larger than the image. `block: 8` on a 1×1 image
+       used to give w = h = 1 and then multiply back out to an 8×8 result, so
+       "pixelate" quietly upscaled a tiny image eightfold instead of leaving it
+       alone. Clamping here keeps the output no larger than the input. */
+    var block = Math.max(1, Math.min(Math.round(o.block || 8), img.width, img.height));
     var w = Math.max(1, Math.round(img.width / block));
     var h = Math.max(1, Math.round(img.height / block));
     var sw = img.width, sh = img.height, src = img.data;
@@ -1865,6 +1869,11 @@
     }
 
     var outW = w * block, outH = h * block;
+    /* Rounding can still overshoot by a pixel on non-multiples (a 100px image
+       with block 8 gives 13 blocks = 104). Never return something larger than
+       what came in. */
+    outW = Math.min(outW, img.width);
+    outH = Math.min(outH, img.height);
     var out = blank(outW, outH);
     for (var oy = 0; oy < outH; oy++) {
       var sy2 = Math.min(h - 1, Math.floor(oy / block));
@@ -2148,6 +2157,170 @@
     };
   }
 
+  /* --------------------------------------------------- 19. Nirbhar Frame
+   * A border, matte or print frame around a photo, with an optional drop
+   * shadow and hairline. Every other tool in this toolkit works on the pixels
+   * inside the picture; this one is the only way to get a margin around it
+   * without leaving the page for a layout app.
+   */
+  function frameImage(img, o) {
+    o = o || {};
+    var pad = Math.max(0, Math.round(o.width == null
+      ? Math.round(Math.min(img.width, img.height) * 0.05) : o.width));
+    var radius = Math.max(0, Math.round(o.radius || 0));
+    var shadow = Math.max(0, Math.round(o.shadow || 0));
+    var col = hexToRgb(o.color || '#ffffff');
+    /* `hairline` is a switch and `hairColor` is its colour: the UI sends both,
+       and passing the boolean straight into hexToRgb would read "true" as a
+       colour and paint the mount black. A string is still accepted so a caller
+       can name the colour in one option. */
+    var hair = typeof o.hairline === 'string' ? hexToRgb(o.hairline)
+      : (o.hairline ? hexToRgb(o.hairColor || o.hairColor2 || '#c8ccd4') : null);
+    var off = pad + shadow;
+    var W = img.width + off * 2, H = img.height + off * 2;
+    var out = blank(W, H);
+
+    /* coverage of an anti-aliased rounded rectangle, 0..1 per pixel */
+    function cover(x, y, rx, ry, rw, rh, r) {
+      if (x < rx || y < ry || x >= rx + rw || y >= ry + rh) return 0;
+      if (r <= 0) return 1;
+      var dx = 0, dy = 0;
+      if (x < rx + r) dx = rx + r - x; else if (x > rx + rw - r) dx = x - (rx + rw - r);
+      if (y < ry + r) dy = ry + r - y; else if (y > ry + rh - r) dy = y - (ry + rh - r);
+      if (dx === 0 || dy === 0) return 1;
+      var d = Math.sqrt(dx * dx + dy * dy);
+      if (d <= r - 0.5) return 1;
+      if (d >= r + 0.5) return 0;
+      return r + 0.5 - d;
+    }
+
+    /* the shadow first, so the frame paints over it */
+    if (shadow > 0) {
+      var mask = new Float32Array(W * H);
+      var fy0 = shadow, fx0 = shadow;
+      var fw = W - shadow * 2, fh = H - shadow * 2;
+      for (var y0 = 0; y0 < H; y0++) {
+        for (var x0 = 0; x0 < W; x0++) mask[y0 * W + x0] = cover(x0, y0, fx0, fy0, fw, fh, radius);
+      }
+      var blur = boxBlurAlpha(mask, W, H, Math.max(1, Math.round(shadow)));
+      var dyOff = Math.round(shadow * 0.55);
+      for (var y1 = 0; y1 < H; y1++) {
+        var sy = y1 - dyOff;
+        if (sy < 0 || sy >= H) continue;
+        for (var x1 = 0; x1 < W; x1++) {
+          var a = blur[sy * W + x1] * 0.5;
+          if (a <= 0.002) continue;
+          var i1 = (y1 * W + x1) * 4;
+          out.data[i1] = out.data[i1] * (1 - a);
+          out.data[i1 + 1] = out.data[i1 + 1] * (1 - a);
+          out.data[i1 + 2] = out.data[i1 + 2] * (1 - a);
+          out.data[i1 + 3] = Math.max(out.data[i1 + 3], Math.round(a * 255));
+        }
+      }
+    }
+
+    /* the frame itself */
+    for (var y2 = 0; y2 < H; y2++) {
+      for (var x2 = 0; x2 < W; x2++) {
+        var c = cover(x2, y2, shadow, shadow, W - shadow * 2, H - shadow * 2, radius);
+        if (c <= 0) continue;
+        var i2 = (y2 * W + x2) * 4;
+        out.data[i2] = out.data[i2] * (1 - c) + col[0] * c;
+        out.data[i2 + 1] = out.data[i2 + 1] * (1 - c) + col[1] * c;
+        out.data[i2 + 2] = out.data[i2 + 2] * (1 - c) + col[2] * c;
+        out.data[i2 + 3] = Math.max(out.data[i2 + 3], Math.round(255 * c));
+      }
+    }
+
+    /* a hairline just inside the picture, the way a print mount is cut */
+    if (hair) {
+      var hx = off - 1, hy = off - 1, hw = img.width + 2, hh = img.height + 2;
+      for (var x3 = hx; x3 < hx + hw; x3++) {
+        if (x3 < 0 || x3 >= W) continue;
+        [[hy], [hy + hh - 1]].forEach(function (pair) {
+          var yy = pair[0];
+          if (yy < 0 || yy >= H) return;
+          var ih = (yy * W + x3) * 4;
+          out.data[ih] = hair[0]; out.data[ih + 1] = hair[1];
+          out.data[ih + 2] = hair[2]; out.data[ih + 3] = 255;
+        });
+      }
+      for (var y3 = hy; y3 < hy + hh; y3++) {
+        if (y3 < 0 || y3 >= H) continue;
+        [hx, hx + hw - 1].forEach(function (xx) {
+          if (xx < 0 || xx >= W) return;
+          var iv = (y3 * W + xx) * 4;
+          out.data[iv] = hair[0]; out.data[iv + 1] = hair[1];
+          out.data[iv + 2] = hair[2]; out.data[iv + 3] = 255;
+        });
+      }
+    }
+
+    /* the picture, centred inside the frame */
+    for (var y4 = 0; y4 < img.height; y4++) {
+      for (var x4 = 0; x4 < img.width; x4++) {
+        var si = (y4 * img.width + x4) * 4;
+        var a4 = img.data[si + 3] / 255;
+        if (a4 <= 0) continue;
+        var di = ((off + y4) * W + off + x4) * 4;
+        for (var ch = 0; ch < 3; ch++) {
+          out.data[di + ch] = img.data[si + ch] * a4 + out.data[di + ch] * (1 - a4);
+        }
+        out.data[di + 3] = clamp(out.data[di + 3] * (1 - a4) + 255 * a4, 0, 255);
+      }
+    }
+
+    return {
+      img: out,
+      note: W + '×' + H + ' · ' + pad + 'px frame' + (radius ? ' · ' + radius + 'px corners' : '') +
+        (shadow ? ' · shadow' : '')
+    };
+  }
+
+  /* --------------------------------------------------- 20. Nirbhar Grain
+   * Film grain and a vignette, both deterministic for a given seed. The grain
+   * is drawn per cell rather than per pixel so it survives being looked at on
+   * a high-density screen, and it is additive on luminance only, which keeps
+   * colours from drifting as the strength goes up.
+   */
+  function grain(img, o) {
+    o = o || {};
+    var amount = clamp(o.amount == null ? 35 : o.amount, 0, 100) / 100;
+    var size = Math.max(1, Math.round(o.size || 1));
+    var vignette = clamp(o.vignette == null ? 0 : o.vignette, 0, 100) / 100;
+    var rnd = mulberry32((o.seed == null ? 7 : o.seed) >>> 0);
+    var w = img.width, h = img.height, d = img.data;
+    var out = clone(img);
+    var gw = Math.ceil(w / size), gh = Math.ceil(h / size);
+    var noise = new Float32Array(gw * gh);
+    var span = amount * 64;
+    for (var n = 0; n < noise.length; n++) noise[n] = (rnd() * 2 - 1) * span;
+    var cx = w / 2, cy = h / 2;
+    var maxD = Math.sqrt(cx * cx + cy * cy) || 1;
+    for (var y = 0; y < h; y++) {
+      var rowBase = Math.floor(y / size) * gw;
+      for (var x = 0; x < w; x++) {
+        var p = (y * w + x) * 4;
+        if (d[p + 3] === 0) continue;
+        var g = noise[rowBase + Math.floor(x / size)];
+        var r = d[p] + g, gg = d[p + 1] + g, b = d[p + 2] + g;
+        if (vignette > 0) {
+          var dx = (x - cx) / maxD, dy = (y - cy) / maxD;
+          var v = 1 - vignette * (dx * dx + dy * dy);
+          r *= v; gg *= v; b *= v;
+        }
+        out.data[p] = clamp(r, 0, 255);
+        out.data[p + 1] = clamp(gg, 0, 255);
+        out.data[p + 2] = clamp(b, 0, 255);
+      }
+    }
+    return {
+      img: out,
+      note: Math.round(amount * 100) + '% grain · ' + size + 'px' +
+        (vignette > 0 ? ' · ' + Math.round(vignette * 100) + '% vignette' : '')
+    };
+  }
+
   /* ------------------------------------------------------------------ exports */
 
   return {
@@ -2224,6 +2397,8 @@
     /* Pixel */
     pixelate: pixelate,
     addOutline: addOutline,
+    frameImage: frameImage,
+    grain: grain,
     medianCutRgb: medianCutRgb,
     mapToPalette: mapToPalette,
     /* Glow */

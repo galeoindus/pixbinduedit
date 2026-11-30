@@ -36,6 +36,25 @@ html, body {
 
 button, input, select, textarea { font: inherit; color: inherit; }
 
+/* One visible focus ring for every control.
+   Before this rule the only `:focus-visible` in the whole stylesheet was on the
+   compact sheet handle: measured in Chromium, a focused toolbar button reported
+   `outline: 3px none`, so a keyboard user had no way to see where they were.
+   The ring uses the blue accent so it reads on both the dark panels and the
+   green primary buttons. */
+:focus-visible {
+  outline: 2px solid var(--accent-2);
+  outline-offset: 2px;
+}
+/* The text fields below set `outline: none`, which would otherwise win on
+   specificity and leave the field with no ring at all. */
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent-2);
+  outline-offset: 1px;
+}
+
 h4 {
   margin: 14px 0 6px;
   font-size: 11px;
@@ -420,7 +439,8 @@ input[type="color"] {
 .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
 
 .hint { color: var(--muted); font-size: 11.5px; margin: 2px 0 0; line-height: 1.55; }
-.hint-inline { color: #5f687c; font-size: 10.5px; text-transform: none; letter-spacing: 0; }
+/* was #5f687c (3.15:1 on the panel); #8b95ab measures 5.86:1 */
+.hint-inline { color: #8b95ab; font-size: 10.5px; text-transform: none; letter-spacing: 0; }
 
 .segmented {
   display: flex; gap: 3px;
@@ -695,7 +715,9 @@ input[type="color"] {
   position: static;
   font-size: 8.5px;
   letter-spacing: 0.1px;
-  color: #6b7590;
+  /* was #6b7590, which measured 3.84:1 on the rail — under the 4.5:1 that
+     small text needs. #9aa5ba measures 7.10:1 and still reads as secondary. */
+  color: #9aa5ba;
   line-height: 1;
 }
 .tool.active span { color: #55a58d; }
@@ -714,20 +736,33 @@ input[type="color"] {
 
 /* ------------------------------------------------------------ start screen */
 
+/* `display:flex` with `margin:auto` on the child, not `display:grid` with
+   `place-items:center`. Centring a grid item that is taller than its container
+   pushes the top of it out of reach and no amount of `overflow-y:auto` brings
+   it back — measured at 360×640 the start screen held 962px of content in a
+   640px viewport and the two buttons at the bottom ("Continue where I left
+   off", the Nirbhar toolkit) could not be reached at all. Auto margins centre
+   the child while it fits and collapse to zero when it does not, so the same
+   box both centres and scrolls. */
 .start {
   position: fixed;
   inset: 0;
   z-index: 120;
-  display: grid;
-  place-items: center;
+  display: flex;
+  justify-content: center;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   padding: 24px;
+  padding-top: max(24px, env(safe-area-inset-top, 0px));
+  padding-bottom: max(24px, env(safe-area-inset-bottom, 0px));
   background:
     radial-gradient(circle at 20% 0%, rgba(52, 211, 153, 0.10), transparent 45%),
     radial-gradient(circle at 85% 100%, rgba(96, 165, 250, 0.10), transparent 45%),
     #0b0e13;
 }
 .start[hidden] { display: none; }
-.start-inner { width: min(760px, 100%); text-align: center; }
+.start-inner { width: min(760px, 100%); text-align: center; margin: auto; }
 .start h1 {
   margin: 0 0 6px;
   font-size: clamp(26px, 5vw, 40px);
@@ -827,9 +862,18 @@ input[type="color"] {
   align-content: end;
   transition: transform 0.14s, border-color 0.14s;
 }
+/* The ink colour comes from the template itself. Every card used to be white
+   text with a dark text-shadow, which is unreadable on the one light template:
+   the Meme card is white on white, measured at 1.00:1, so its label was
+   effectively invisible. renderTemplateRow() and templatesDialog() set these
+   two custom properties from the template background's luminance. */
 .template-card:hover { transform: translateY(-2px); border-color: var(--accent); }
-.template-card b { font-size: 13px; color: #fff; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6); }
-.template-card small { font-size: 10.5px; color: rgba(255, 255, 255, 0.72); }
+.template-card b {
+  font-size: 13px;
+  color: var(--tpl-ink, #fff);
+  text-shadow: var(--tpl-shadow, 0 1px 6px rgba(0, 0, 0, 0.6));
+}
+.template-card small { font-size: 10.5px; color: var(--tpl-ink-2, rgba(255, 255, 255, 0.72)); }
 
 /* ==========================================================================
    Design system v2 — glass surfaces + neumorphic controls (blueprint §3)

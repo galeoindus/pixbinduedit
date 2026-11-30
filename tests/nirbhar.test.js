@@ -514,3 +514,62 @@ test('sliceSheet reports a grid that cannot fit instead of throwing', () => {
   assert.equal(cut.frames.length, 0);
   assert.ok(/does not fit/i.test(cut.note));
 });
+
+/* ------------------------------------------------------------ Frame & Grain */
+
+test('frameImage grows the canvas by the frame on every side', () => {
+  const src = img(10, 10, () => [200, 30, 40, 255]);
+  const out = N.frameImage(src, { width: 4, color: '#ffffff' });
+  assert.equal(out.img.width, 18, '10 + 4 on each side');
+  assert.equal(out.img.height, 18);
+  assert.deepEqual(px(out.img, 0, 0).slice(0, 3), [255, 255, 255], 'corner is frame colour');
+  assert.deepEqual(px(out.img, 4 + 5, 4 + 5).slice(0, 3), [200, 30, 40], 'picture is centred and untouched');
+});
+
+test('frameImage keeps a hairline inside the picture, not on it', () => {
+  const src = img(10, 10, () => [200, 30, 40, 255]);
+  const out = N.frameImage(src, { width: 4, color: '#ffffff', hairline: true, hairColor: '#c8ccd4' });
+  assert.deepEqual(px(out.img, 3, 3).slice(0, 3), [200, 204, 212], 'the line sits in the margin');
+  assert.deepEqual(px(out.img, 5, 5).slice(0, 3), [200, 30, 40], 'the picture itself is clean');
+});
+
+test('frameImage never returns a smaller canvas than it was given', () => {
+  const src = img(1, 1, () => [9, 9, 9, 255]);
+  const out = N.frameImage(src, { width: 2 });
+  assert.equal(out.img.width, 5, '1 + 2 on each side');
+});
+
+test('grain is deterministic for a seed and leaves transparent pixels alone', () => {
+  const src = img(12, 12, (x) => (x < 6 ? [180, 120, 60, 255] : [0, 0, 0, 0]));
+  const a = N.grain(src, { amount: 60, size: 1, seed: 5 });
+  const b = N.grain(src, { amount: 60, size: 1, seed: 5 });
+  const c = N.grain(src, { amount: 60, size: 1, seed: 6 });
+  assert.equal(a.img.width, 12, 'size is preserved');
+  assert.ok(a.img.data.every((v, i) => v === b.img.data[i]), 'same seed, same pixels');
+  assert.ok(!a.img.data.every((v, i) => v === c.img.data[i]), 'a different seed changes the pattern');
+  assert.equal(px(a.img, 11, 11)[3], 0, 'fully transparent pixels stay transparent');
+});
+
+test('grain at zero strength changes nothing', () => {
+  const src = img(8, 8, () => [90, 140, 200, 255]);
+  const out = N.grain(src, { amount: 0, size: 1, vignette: 0 });
+  assert.ok(out.img.data.every((v, i) => v === src.data[i]), 'identity at 0%');
+});
+
+test('grain vignette darkens the corners and leaves the centre', () => {
+  const src = img(20, 20, () => [200, 200, 200, 255]);
+  const out = N.grain(src, { amount: 0, size: 1, vignette: 100 });
+  assert.ok(px(out.img, 0, 0)[0] < 200, 'corner is darker');
+  assert.equal(px(out.img, 10, 10)[0], 200, 'centre is untouched');
+});
+
+test('pixelate never returns a larger image than it was given', () => {
+  const tiny = img(1, 1, () => [10, 20, 30, 255]);
+  const out = N.pixelate(tiny, { block: 8, colors: 4 });
+  assert.equal(out.img.width, 1, 'a 1px image stays 1px');
+  assert.equal(out.img.height, 1);
+
+  const odd = img(100, 100, () => [10, 20, 30, 255]);
+  const big = N.pixelate(odd, { block: 8, colors: 4 });
+  assert.ok(big.img.width <= 100 && big.img.height <= 100, 'rounding must not overshoot');
+});

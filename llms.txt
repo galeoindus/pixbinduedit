@@ -26,7 +26,7 @@ any static host.
   format can hold: 268,435,456 px of canvas area, and 16,383 px a side for WebP.
   The dialog disables a scale that would have to be clamped instead of silently
   writing a smaller or cropped file.
-- The **Nirbhar** toolkit (eighteen offline tools: background remover, photo-to-pixel-art converter, neon glow, animated GIF
+- The **Nirbhar** toolkit (twenty offline tools: background remover, photo-to-pixel-art converter, neon glow, animated GIF
   maker, sprite-sheet slicer, photo
   enhancer, upscaler, halftone, seamless tiles, palette studio, PDF maker, icon
   and sprite-sheet pack, SVG export, generative art, ID photo sheet, collage,
@@ -43,7 +43,7 @@ any static host.
 - [Editor](https://pixbinduedit.pages.dev/): the whole application
   — start screen, canvas, tool rail, panels, Nirbhar.
 - [Nirbhar manual](https://github.com/galeoindus/pixbinduedit/blob/main/docs/NIRBHAR_MANUAL.md):
-  what each of the eighteen tools does and where its limits are (English and
+  what each of the twenty tools does and where its limits are (English and
   Hindi).
 - [Source](https://github.com/galeoindus/pixbinduedit): the repository, the
   issue tracker and the licence.

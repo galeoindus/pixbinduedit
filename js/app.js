@@ -103,6 +103,11 @@
   function toast(msg) {
     var t = byId('toast');
     if (!t) return;
+    /* #toast is a `role="status"` live region (see index.html), so the text
+       change is what a screen reader announces. Setting textContent twice in
+       the same frame is collapsed by some AT, so clear first when the message
+       repeats. */
+    if (t.textContent === msg) t.textContent = '';
     t.textContent = msg;
     t.classList.add('show');
     clearTimeout(toastTimer);
@@ -115,20 +120,53 @@
     el.addEventListener(evt, fn);
   }
 
+  /* One dialog builder for every modal in the editor.
+     The overlay used to be a plain <div>: measured in Chromium, opening the
+     quick guide left `document.activeElement` on <body>, the markup carried no
+     role, and Tab walked straight out of the dialog into the page behind it.
+     It is now a labelled `role="dialog"` with `aria-modal`, focus moved to the
+     first control, Tab held inside, and focus returned to whatever opened it. */
+  var dialogSeq = 0;
+
+  function focusables(root) {
+    return $$('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])', root)
+      .filter(function (el) { return el.offsetParent !== null || el === document.activeElement; });
+  }
+
   function modal(title, html, onOk, okLabel) {
+    var opener = document.activeElement;
+    var titleId = 'dlg-title-' + (++dialogSeq);
     var overlay = document.createElement('div');
     overlay.className = 'overlay';
     overlay.innerHTML =
-      '<div class="modal"><h3>' + title + '</h3><div class="content">' + html + '</div>' +
+      '<div class="modal" role="dialog" aria-modal="true" aria-labelledby="' + titleId + '">' +
+      '<h3 id="' + titleId + '">' + title + '</h3><div class="content">' + html + '</div>' +
       '<div class="actions"><button class="btn" data-cancel>Cancel</button>' +
       '<button class="btn primary" data-ok>' + (okLabel || 'OK') + '</button></div></div>';
     document.body.appendChild(overlay);
-    function close() { overlay.remove(); document.removeEventListener('keydown', esc, true); }
-    function esc(e) { if (e.key === 'Escape') { e.stopPropagation(); close(); } }
+    function close() {
+      overlay.remove();
+      document.removeEventListener('keydown', esc, true);
+      /* put the caret back where it was, so closing a dialog does not dump the
+         keyboard user at the top of the document */
+      if (opener && opener.focus && document.contains(opener)) opener.focus();
+    }
+    function esc(e) {
+      if (e.key === 'Escape') { e.stopPropagation(); close(); return; }
+      if (e.key !== 'Tab') return;
+      var list = focusables(overlay);
+      if (!list.length) return;
+      var first = list[0], last = list[list.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
     document.addEventListener('keydown', esc, true);
     overlay.addEventListener('mousedown', function (e) { if (e.target === overlay) close(); });
     $('[data-cancel]', overlay).onclick = close;
     $('[data-ok]', overlay).onclick = function () { if (onOk(overlay) !== false) close(); };
+    var firstField = overlay.querySelector('.content input, .content select, .content textarea') ||
+      overlay.querySelector('[data-ok]');
+    if (firstField && firstField.focus) firstField.focus();
     return overlay;
   }
 
@@ -2559,14 +2597,25 @@
   function openTab(name) {
     S.tab = name;
     setTimeout(fitZoom, 260);
-    // aria-selected moves with the class, so the tab strip announces which
-    // panel is open instead of eight buttons in an unknown state.
+    /* aria-selected moves with the class, so the tab strip announces which
+       panel is open instead of eight buttons in an unknown state. The roving
+       tabindex is the other half of the pattern: only the selected tab is in
+       the Tab sequence, and the arrow keys move between them (see onKeyDown).
+       Without it, eight tabs meant eight Tab stops before the panel. */
     $$('#tabs .tab').forEach(function (b) {
       var on = b.dataset.tab === name;
       b.classList.toggle('active', on);
       b.setAttribute('aria-selected', on ? 'true' : 'false');
+      b.setAttribute('tabindex', on ? '0' : '-1');
     });
-    $$('.pane').forEach(function (p) { p.classList.toggle('active', p.dataset.pane === name); });
+    $$('.pane').forEach(function (p) {
+      var on = p.dataset.pane === name;
+      p.classList.toggle('active', on);
+      /* a closed panel is still in the DOM, so hide it from the accessibility
+         tree and from the Tab order rather than only from the eye */
+      if (on) { p.removeAttribute('hidden'); p.removeAttribute('aria-hidden'); }
+      else { p.setAttribute('hidden', ''); p.setAttribute('aria-hidden', 'true'); }
+    });
     var side = byId('side');
     side.classList.add('open');
     var handle = byId('sheet-grab');
@@ -2682,14 +2731,37 @@
 
     on('btn-undo', 'click', undo);
     on('btn-redo', 'click', redo);
+    /* The file menu is a disclosure, so the button has to say whether it is
+       open, and Escape has to close it. Before this, `#btn-menu` carried a
+       `title` and nothing else: a screen reader announced "File menu, button"
+       with no state, and the only way out of an open menu was a click. */
+    function setMenu(open) {
+      var pop = byId('menu-pop');
+      var btn = byId('btn-menu');
+      if (!pop || !btn) return;
+      pop.hidden = !open;
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) {
+        var first = pop.querySelector('.menu-item');
+        if (first) first.focus();
+      }
+    }
     on('btn-menu', 'click', function (e) {
       e.stopPropagation();
-      var pop = byId('menu-pop');
-      pop.hidden = !pop.hidden;
+      setMenu(byId('menu-pop').hidden);
     });
     document.addEventListener('click', function (e) {
       var pop = byId('menu-pop');
-      if (!pop.hidden && !pop.contains(e.target) && e.target.id !== 'btn-menu') pop.hidden = true;
+      if (!pop.hidden && !pop.contains(e.target) && e.target.id !== 'btn-menu') setMenu(false);
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      var pop = byId('menu-pop');
+      if (pop && !pop.hidden) {
+        setMenu(false);
+        var btn = byId('btn-menu');
+        if (btn) btn.focus();
+      }
     });
     on('btn-zen', 'click', function () {
       var app = byId('app');
@@ -2737,7 +2809,7 @@
         '<h4>4 · Photo &amp; pixel art</h4><p class="hint">The Photo tab resizes, crops, removes backgrounds and turns a photo into pixel art with a palette and dithering.</p>' +
         '<h4>5 · Export</h4><p class="hint">Export PNG (transparency), JPEG or WebP at 1×–20×. Projects save as JSON and reopen with layers and text intact.</p>' +
         '<h4>6 · Phone &amp; tablet</h4><p class="hint">The bottom handle opens or closes the inspector. One finger draws; use two fingers to zoom and pan. Lift both fingers and tap again to resume drawing. Rotate the device when you need a wider workspace.</p>' +
-        '<h4>7 · Offline &amp; recovery</h4><p class="hint">After the first visit, install the app from your browser menu and reopen it offline. Projects autosave on this device; use Restore autosave if needed. The eighteen Nirbhar tools and the ten-language manual work locally. The optional AI background-removal beta needs a one-time model download (about 40 MB); your photo is still processed on this device and is never uploaded.</p>' +
+        '<h4>7 · Offline &amp; recovery</h4><p class="hint">After the first visit, install the app from your browser menu and reopen it offline. Projects autosave on this device; use Restore autosave if needed. The twenty Nirbhar tools and the ten-language manual work locally. The optional AI background-removal beta needs a one-time model download (about 40 MB); your photo is still processed on this device and is never uploaded.</p>' +
         '<h4>Shortcuts</h4><div class="hint" style="line-height:1.9">' +
         '<b>B</b> pencil · <b>E</b> eraser · <b>G</b> fill · <b>I</b> eyedropper<br>' +
         '<b>L</b> line · <b>R</b> rectangle · <b>O</b> ellipse<br>' +
@@ -2760,21 +2832,29 @@
     });
     on('q-pressure', 'click', function () {
       S.pressureEnabled = !S.pressureEnabled;
-      this.classList.toggle('on', S.pressureEnabled);
-      this.setAttribute('aria-pressed', S.pressureEnabled ? 'true' : 'false');
+      setToggle(this, S.pressureEnabled);
       toast(S.pressureEnabled ? 'Pen pressure enabled' : 'Pen pressure disabled');
     });
-    on('q-mirror-x', 'click', function () { S.symX = !S.symX; this.classList.toggle('on', S.symX); });
-    on('q-mirror-y', 'click', function () { S.symY = !S.symY; this.classList.toggle('on', S.symY); });
-    on('q-grid', 'click', function () { S.showGrid = !S.showGrid; this.classList.toggle('on', S.showGrid); render(); });
+    /* Every quickbar toggle keeps `aria-pressed` in step with its `.on` class.
+       Only the pressure toggle did before, so the other five announced nothing
+       about their state: measured in Chromium, `#q-grid` reported
+       `aria-pressed: null` before and after being switched on. */
+    function setToggle(btn, on) {
+      if (!btn) return;
+      btn.classList.toggle('on', !!on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    on('q-mirror-x', 'click', function () { S.symX = !S.symX; setToggle(this, S.symX); });
+    on('q-mirror-y', 'click', function () { S.symY = !S.symY; setToggle(this, S.symY); });
+    on('q-grid', 'click', function () { S.showGrid = !S.showGrid; setToggle(this, S.showGrid); render(); });
     on('q-crisp', 'click', function () {
       S.crisp = !S.crisp;
-      this.classList.toggle('on', S.crisp);
-      if (S.crisp) { S.showGrid = true; byId('q-grid').classList.add('on'); }
+      setToggle(this, S.crisp);
+      if (S.crisp) { S.showGrid = true; setToggle(byId('q-grid'), true); }
       render();
       toast(S.crisp ? 'Pixel-art mode — crisp pixels' : 'Smooth mode — for photos and design');
     });
-    on('q-checker', 'click', function () { S.showChecker = !S.showChecker; this.classList.toggle('on', S.showChecker); render(); });
+    on('q-checker', 'click', function () { S.showChecker = !S.showChecker; setToggle(this, S.showChecker); render(); });
     on('zoom-in', 'click', function () { setZoom(S.crisp ? effZoom() + 1 : effZoom() * 1.25); });
     on('zoom-out', 'click', function () { setZoom(S.crisp ? effZoom() - 1 : effZoom() / 1.25); });
     on('zoom-fit', 'click', fitZoom);
@@ -3222,6 +3302,27 @@
     toast(t.name + ' template ready — tap a text to edit it');
   }
 
+  /* Picks a readable ink colour for a template swatch.
+     Every card used to be white text with a dark shadow, which works on the
+     five dark gradients and disappears on the one light template: the Meme card
+     is #ffffff, so its label measured 1.00:1 against its own background. The
+     template's own colour decides here instead. */
+  function templateInk(el, t) {
+    var bg = C.parseColor(t.bg) || [0, 0, 0, 255];
+    var bg2 = t.bg2 ? (C.parseColor(t.bg2) || bg) : bg;
+    /* average the two stops: a gradient's midpoint is where the label sits */
+    var lum = C.luminance((bg[0] + bg2[0]) / 2, (bg[1] + bg2[1]) / 2, (bg[2] + bg2[2]) / 2);
+    if (lum > 150) {
+      el.style.setProperty('--tpl-ink', '#101319');
+      el.style.setProperty('--tpl-ink-2', 'rgba(16, 19, 25, 0.78)');
+      el.style.setProperty('--tpl-shadow', 'none');
+    } else {
+      el.style.setProperty('--tpl-ink', '#ffffff');
+      el.style.setProperty('--tpl-ink-2', 'rgba(255, 255, 255, 0.78)');
+      el.style.setProperty('--tpl-shadow', '0 1px 6px rgba(0, 0, 0, 0.6)');
+    }
+  }
+
   function renderTemplateRow() {
     var box = byId('template-row');
     if (!box) return;
@@ -3231,6 +3332,7 @@
       b.className = 'template-card';
       b.innerHTML = '<b>' + t.name + '</b><small>' + t.w + '×' + t.h + '</small>';
       b.style.background = 'linear-gradient(135deg, ' + t.bg + ', ' + (t.bg2 || t.bg) + ')';
+      templateInk(b, t);
       b.onclick = function () {
         var st = byId('start');
         if (st) st.hidden = true;
@@ -3250,6 +3352,8 @@
       '</div><p class="hint">A template opens a fresh document with a background and editable text objects.</p>',
       function () {}, 'Close');
     $$('#dlg-templates .template-card').forEach(function (b) {
+      var tpl = templateById(b.dataset.tpl);
+      if (tpl) templateInk(b, tpl);
       b.onclick = function () {
         var ov = b.closest('.overlay');
         if (ov) ov.remove();
@@ -3482,8 +3586,29 @@
 
   function onKeyDown(e) {
     var tag = (e.target.tagName || '').toLowerCase();
-    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
     var k = e.key.toLowerCase();
+
+    /* Arrow keys inside the tab strip move between tabs (the WAI-ARIA tab
+       pattern). The roving tabindex in openTab() puts only the selected tab in
+       the Tab sequence, so without this the other seven were unreachable from
+       the keyboard. */
+    if ((e.target.classList && e.target.classList.contains('tab')) &&
+        (k === 'arrowleft' || k === 'arrowright' || k === 'home' || k === 'end')) {
+      var tabs = $$('#tabs .tab');
+      var at = tabs.indexOf(e.target);
+      if (at !== -1) {
+        e.preventDefault();
+        var next = k === 'home' ? 0
+          : k === 'end' ? tabs.length - 1
+          : (at + (k === 'arrowright' ? 1 : -1) + tabs.length) % tabs.length;
+        var target = tabs[next];
+        openTab(target.dataset.tab);
+        target.focus();
+      }
+      return;
+    }
+
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
 
     if (e.ctrlKey || e.metaKey) {
       if (k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }

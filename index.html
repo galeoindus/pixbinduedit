@@ -56,9 +56,9 @@
   "license": "https://github.com/galeoindus/pixbinduedit/blob/main/LICENSE",
   "image": "https://pixbinduedit.pages.dev/docs/preview.png",
   "screenshot": "https://pixbinduedit.pages.dev/docs/preview.png",
-  "softwareVersion": "5",
+  "softwareVersion": "6",
   "datePublished": "2026-11-01",
-  "dateModified": "2026-11-13",
+  "dateModified": "2026-11-30",
   "sameAs": [
     "https://github.com/galeoindus/pixbinduedit"
   ],
@@ -73,7 +73,7 @@
     "Layers, groups and masks with live thumbnails",
     "Pixel-art mode with palette snapping and dithering",
     "Photo tools: background removal, scale, crop, black and white, sepia and sharpen",
-    "Nirbhar: eighteen offline tools, including background removal, upscaling, pixel art, neon glow, animated GIF, PDF, ICO and SVG export",
+    "Nirbhar: twenty offline tools, including background removal, upscaling, pixel art, neon glow, animated GIF, PDF, ICO, SVG export, photo frames and film grain",
     "PNG, JPEG and WebP export at 1x to 20x",
     "Installable and offline-capable, with no account and no uploads"
   ]
@@ -118,7 +118,7 @@
       <button class="btn" id="start-open">Open a project…</button>
       <button class="btn" id="start-skip">Continue where I left off</button>
       <button class="btn nirbhar-start" id="start-nirbhar" title="Offline toolkit: background remover, enhancer, upscaler, PDF, icons">
-        <b>Nirbhar toolkit</b> — 18 offline tools
+        <b>Nirbhar toolkit</b> — 20 offline tools
       </button>
     </div>
   </div>
@@ -131,10 +131,10 @@
     <button class="chip" id="doc-chip" title="Canvas size — click to change">64 × 64</button>
     <span class="save-status" id="save-status">Saved</span>
     <div class="spacer"></div>
-    <button class="icon-btn" id="btn-undo" title="Undo (Ctrl+Z)">↶</button>
-    <button class="icon-btn" id="btn-redo" title="Redo (Ctrl+Shift+Z)">↷</button>
-    <button class="icon-btn" id="btn-zen" title="Full screen canvas">⛶</button>
-    <button class="icon-btn" id="btn-menu" title="File menu">☰</button>
+    <button class="icon-btn" id="btn-undo" aria-label="Undo" title="Undo (Ctrl+Z)">↶</button>
+    <button class="icon-btn" id="btn-redo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)">↷</button>
+    <button class="icon-btn" id="btn-zen" aria-label="Full screen canvas" title="Full screen canvas">⛶</button>
+    <button class="icon-btn" id="btn-menu" title="File menu" aria-label="File menu" aria-expanded="false" aria-controls="menu-pop">☰</button>
   </header>
 
   <div class="menu-pop" id="menu-pop" hidden>
@@ -190,7 +190,7 @@
         <svg viewBox="0 0 24 24"><path d="M9 11V5a1.5 1.5 0 0 1 3 0v5M12 10V4a1.5 1.5 0 0 1 3 0v7M15 11V6a1.5 1.5 0 0 1 3 0v9a6 6 0 0 1-6 6h-1a5 5 0 0 1-5-5v-4a1.5 1.5 0 0 1 3 0"/></svg><span>Pan</span>
       </button>
       <div class="rail-sep"></div>
-      <button class="tool colours" id="rail-colours" title="Swap colours (X)">
+      <button class="tool colours" id="rail-colours" title="Swap colours (X)" aria-label="Swap colours">
         <i class="dot primary" id="rail-primary"></i>
         <i class="dot secondary" id="rail-secondary"></i>
       </button>
@@ -200,12 +200,12 @@
       <div class="quickbar" id="quickbar">
         <label class="q"><span>Size</span><input type="range" id="q-brush" min="1" max="24" value="1"><b id="q-brush-val">1</b></label>
         <label class="q"><span>Alpha</span><input type="range" id="q-opacity" min="10" max="100" value="100"><b id="q-opacity-val">100</b></label>
-        <button class="q-toggle" id="q-mirror-x" title="Mirror X">⇔</button>
-        <button class="q-toggle" id="q-mirror-y" title="Mirror Y">⇕</button>
-        <button class="q-toggle" id="q-grid" title="Pixel grid">▦</button>
-        <button class="q-toggle" id="q-crisp" title="Pixel-art mode: crisp pixels, nearest-neighbour zoom">▩</button>
-        <button class="q-toggle on" id="q-checker" title="Transparency checkerboard">▨</button>
-        <button class="q-toggle" id="q-pressure" title="Use stylus pressure for brush size" aria-pressed="false">✎</button>
+        <button class="q-toggle" id="q-mirror-x" aria-label="Mirror X" aria-pressed="false" title="Mirror X">⇔</button>
+        <button class="q-toggle" id="q-mirror-y" aria-label="Mirror Y" aria-pressed="false" title="Mirror Y">⇕</button>
+        <button class="q-toggle" id="q-grid" aria-label="Pixel grid" aria-pressed="false" title="Pixel grid">▦</button>
+        <button class="q-toggle" id="q-crisp" aria-label="Pixel-art mode: crisp pixels" aria-pressed="false" title="Pixel-art mode: crisp pixels, nearest-neighbour zoom">▩</button>
+        <button class="q-toggle on" id="q-checker" aria-label="Transparency checkerboard" aria-pressed="true" title="Transparency checkerboard">▨</button>
+        <button class="q-toggle" id="q-pressure" aria-label="Use stylus pressure for brush size" title="Use stylus pressure for brush size" aria-pressed="false">✎</button>
         
     <div class="spacer"></div>
         <div class="zoombox">
@@ -240,23 +240,25 @@
     <aside class="side" id="side">
       <button type="button" class="sheet-grab" id="sheet-grab" aria-label="Toggle editor panel" aria-controls="sheet-body" aria-expanded="false"></button>
       <!-- A tab strip that announced eight plain buttons and no state. The
-           roles and aria-selected below are kept in step by openTab() in
-           js/app.js, which is the only place the active tab changes. -->
+           roles, aria-selected, aria-controls and roving tabindex below are kept
+           in step by openTab() in js/app.js, which is the only place the active
+           tab changes. Each tab names its panel; each panel is a tabpanel
+           labelled by its tab. -->
       <div class="tabs" id="tabs" role="tablist" aria-label="Editor panels">
-        <button class="tab active" role="tab" aria-selected="true" data-tab="text">Text</button>
-        <button class="tab" role="tab" aria-selected="false" data-tab="stickers">Sticker</button>
-        <button class="tab" role="tab" aria-selected="false" data-tab="photo">Photo</button>
-        <button class="tab" role="tab" aria-selected="false" data-tab="colour">Colour</button>
-        <button class="tab" role="tab" aria-selected="false" data-tab="layers">Layers</button>
-        <button class="tab" role="tab" aria-selected="false" data-tab="effects">FX</button>
-        <button class="tab" role="tab" aria-selected="false" data-tab="3d">3D</button>
-        <button class="tab tab-nirbhar" role="tab" aria-selected="false" data-tab="nirbhar">Nirbhar</button>
+        <button class="tab active" role="tab" id="tab-text" aria-selected="true" aria-controls="pane-text" tabindex="0" data-tab="text">Text</button>
+        <button class="tab" role="tab" id="tab-stickers" aria-selected="false" aria-controls="pane-stickers" tabindex="-1" data-tab="stickers">Sticker</button>
+        <button class="tab" role="tab" id="tab-photo" aria-selected="false" aria-controls="pane-photo" tabindex="-1" data-tab="photo">Photo</button>
+        <button class="tab" role="tab" id="tab-colour" aria-selected="false" aria-controls="pane-colour" tabindex="-1" data-tab="colour">Colour</button>
+        <button class="tab" role="tab" id="tab-layers" aria-selected="false" aria-controls="pane-layers" tabindex="-1" data-tab="layers">Layers</button>
+        <button class="tab" role="tab" id="tab-effects" aria-selected="false" aria-controls="pane-effects" tabindex="-1" data-tab="effects">FX</button>
+        <button class="tab" role="tab" id="tab-3d" aria-selected="false" aria-controls="pane-3d" tabindex="-1" data-tab="3d">3D</button>
+        <button class="tab tab-nirbhar" role="tab" id="tab-nirbhar" aria-selected="false" aria-controls="pane-nirbhar" tabindex="-1" data-tab="nirbhar">Nirbhar</button>
       </div>
 
       <div class="sheet-body" id="sheet-body">
 
         <!-- ------------------------------------------------------------ TEXT -->
-        <section class="pane active" data-pane="text">
+        <section class="pane active" id="pane-text" role="tabpanel" aria-labelledby="tab-text" tabindex="0" data-pane="text">
           <textarea id="text-content" aria-label="Text content" placeholder="Type your text…" rows="2"></textarea>
           <div class="font-list" id="font-list"></div>
           <div class="row tight">
@@ -293,7 +295,7 @@
         </section>
 
         <!-- -------------------------------------------------------- STICKERS -->
-        <section class="pane" data-pane="stickers">
+        <section class="pane" id="pane-stickers" role="tabpanel" aria-labelledby="tab-stickers" tabindex="0" data-pane="stickers">
           <div class="row"><label for="sticker-size">Size</label><input type="range" id="sticker-size" min="6" max="64" value="24"><b id="sticker-size-val">24</b></div>
           <div class="sticker-grid" id="sticker-grid"></div>
           <div class="row tight">
@@ -304,7 +306,7 @@
         </section>
 
         <!-- ----------------------------------------------------------- PHOTO -->
-        <section class="pane" data-pane="photo">
+        <section class="pane" id="pane-photo" role="tabpanel" aria-labelledby="tab-photo" tabindex="0" data-pane="photo">
           <h4>One-tap pixel art</h4>
           <div class="row"><label for="px-block">Pixel size</label><input type="range" id="px-block" min="1" max="16" value="4"><b id="px-block-val">4</b></div>
           <div class="row tight">
@@ -341,7 +343,7 @@
         </section>
 
         <!-- ---------------------------------------------------------- COLOUR -->
-        <section class="pane" data-pane="colour">
+        <section class="pane" id="pane-colour" role="tabpanel" aria-labelledby="tab-colour" tabindex="0" data-pane="colour">
           <div class="colour-head">
             <button class="big-swatch" id="sw-primary" title="Primary colour"><i></i></button>
             <button class="big-swatch small" id="sw-secondary" title="Secondary colour"><i></i></button>
@@ -369,7 +371,7 @@
         </section>
 
         <!-- ---------------------------------------------------------- LAYERS -->
-        <section class="pane" data-pane="layers">
+        <section class="pane" id="pane-layers" role="tabpanel" aria-labelledby="tab-layers" tabindex="0" data-pane="layers">
           <h4>Objects <span class="hint-inline">editable</span></h4>
           <div class="objects" id="objects"></div>
           <div class="row tight">
@@ -422,7 +424,7 @@
         </section>
 
         <!-- --------------------------------------------------------- EFFECTS -->
-        <section class="pane" data-pane="effects">
+        <section class="pane" id="pane-effects" role="tabpanel" aria-labelledby="tab-effects" tabindex="0" data-pane="effects">
           <h4>Adjust <span class="hint-inline">live preview</span></h4>
           <div class="row"><label for="fx-brightness">Bright</label><input type="range" id="fx-brightness" min="-100" max="100" value="0"><b id="fx-brightness-val">0</b></div>
           <div class="row"><label for="fx-contrast">Contrast</label><input type="range" id="fx-contrast" min="-100" max="100" value="0"><b id="fx-contrast-val">0</b></div>
@@ -472,7 +474,7 @@
         </section>
 
         <!-- --------------------------------------------------------------- 3D -->
-        <section class="pane" data-pane="3d">
+        <section class="pane" id="pane-3d" role="tabpanel" aria-labelledby="tab-3d" tabindex="0" data-pane="3d">
           <div class="segmented" id="mode-3d">
             <button class="seg active" data-mode="text">3D text</button>
             <button class="seg" data-mode="image">3D image</button>
@@ -503,7 +505,7 @@
         </section>
 
         <!-- ---------------------------------------------------------- NIRBHAR -->
-        <section class="pane" data-pane="nirbhar">
+        <section class="pane" id="pane-nirbhar" role="tabpanel" aria-labelledby="tab-nirbhar" tabindex="0" data-pane="nirbhar">
           <div id="nirbhar-hub"></div>
         </section>
 
@@ -515,12 +517,17 @@
 <input type="file" id="file-import" accept="image/*" hidden>
 <input type="file" id="file-open" accept=".json,application/json" hidden>
 <input type="file" id="font-upload" accept=".ttf,.otf,.woff,.woff2" hidden>
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
-<script src="js/core.js"></script>
-<script src="js/nirbhar.js"></script>
-<script src="js/nirbhar-i18n.js"></script>
-<script src="js/app.js"></script>
-<script src="js/nirbhar-ui.js"></script>
+<!-- `defer` on every module: they are already at the end of <body>, but the
+     parser still stops to fetch and execute each one in turn, and the 400 KB
+     i18n bundle sits in that chain before app.js runs. With `defer` they
+     download in parallel and execute in order after parsing, which is what the
+     dependency order needs anyway (core → nirbhar → i18n → app → ui). -->
+<script defer src="js/core.js"></script>
+<script defer src="js/nirbhar.js"></script>
+<script defer src="js/nirbhar-i18n.js"></script>
+<script defer src="js/app.js"></script>
+<script defer src="js/nirbhar-ui.js"></script>
 </body>
 </html>

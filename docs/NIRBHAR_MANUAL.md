@@ -10,7 +10,7 @@ This is the same manual the editor shows in **Nirbhar → Manual**, which switch
 
 ### What Nirbhar is
 
-Nirbhar means self-reliant. It is the offline toolbox built into PixbinduEdit: eighteen tools that remove a background, put a new one behind it, lift photo quality, upscale, make a PDF, build an app icon, lay out a photo grid, draw generative art and more. Everything is computed by this page on your own device. There is no upload, no account, no API key, no model download and no internet connection involved.
+Nirbhar means self-reliant. It is the offline toolbox built into PixbinduEdit: twenty tools that remove a background, put a new one behind it, lift photo quality, upscale, make a PDF, build an app icon, lay out a photo grid, draw generative art and more. Everything is computed by this page on your own device. There is no upload, no account, no API key, no model download and no internet connection involved.
 
 ### Start in four steps
 
@@ -19,7 +19,7 @@ Nirbhar means self-reliant. It is the offline toolbox built into PixbinduEdit: e
 3. Change the settings until the preview looks right; the preview is a scaled copy, the real work happens at full size.
 4. Press Add as new layer. Your original stays exactly as it was, and the result becomes a new layer you can keep editing.
 
-### The eighteen tools
+### The twenty tools
 
 ### ✂ Nirbhar Cut — Background remover
 
@@ -129,6 +129,18 @@ Cuts an existing sprite sheet into single frames and packs them into a .zip.
 
 *Set the number of Columns and Rows the sheet uses, the Gap between frames if there is one, and stop after N frames if the sheet holds more than you need. Every frame is written as its own PNG named frame-01.png, frame-02.png and so on.*
 
+### ▣ Nirbhar Frame — Border & matte
+
+Puts a border, matte or print frame around the picture, with optional rounded corners, a drop shadow and a hairline.
+
+*Frame width sets the margin in pixels, Frame colour paints it, and Rounded corners softens the outer edge. Drop shadow lifts the frame off the page, and the hairline draws a thin line just inside the picture the way a print mount is cut. The result opens as a new document, because the frame is outside the original pixels.*
+
+### ⠿ Nirbhar Grain — Film grain & vignette
+
+Adds film grain and a vignette, the way an old lens and film stock would.
+
+*Grain strength sets how much noise is added, Grain size sets how coarse it is from one pixel up, and Vignette darkens the corners. Variation changes the random pattern without changing anything else. The grain is deterministic, so the same Variation always gives the same picture — useful when you want two exports to match.*
+
 
 ### What each tool is built from
 
@@ -151,6 +163,8 @@ the pixels, written for this project:
 | Collage | cover or contain crop into a fixed grid, with gaps and a background colour | no drag-and-drop reordering; photos land in the order you add them |
 | Seal | text rasterised by the browser, then rotated and tiled with alpha | — |
 | Batch | Lanczos resize plus the browser's own JPEG/PNG/WebP encoder, packed with a hand-written store-only ZIP writer | — |
+| Frame | alpha-composited rounded-rect coverage, a box-blurred shadow mask, then the picture centred inside | the frame adds pixels, so the output is larger than the input |
+| Grain | seeded per-cell noise added on luminance, with a radial vignette | it is added noise, not scanned film texture |
 
 ### What was studied to build it
 
@@ -215,7 +229,7 @@ markers, and translate the text between them. Nothing else has to change.
 3. सेटिंग्स तब तक बदलें जब तक प्रीव्यू सही न दिखने लगे; प्रीव्यू एक स्केल की गई कॉपी है, असली काम फुल साइज़ में होता है।
 4. Add as new layer दबाएं। आपकी ओरिजिनल लेयर बिल्कुल वैसी ही रहेगी, और रिज़ल्ट एक नया लेयर बन जाएगा जिसे आप एडिट करते रह सकते हैं।
 
-### अठारह टूल्स
+### बीस टूल्स
 
 ### ✂ Nirbhar Cut — Background remover
 
@@ -324,6 +338,18 @@ markers, and translate the text between them. Nothing else has to change.
 एक मौजूद स्प्राइट शीट को सिंगल फ्रेम्स में काटता है और उन्हें एक .zip में पैक करता है।
 
 *शीट में इस्तेमाल होने वाले कॉलम्स और रोज़ की संख्या सेट करें, अगर कोई गैप है तो फ्रेम्स के बीच का गैप सेट करें, और अगर शीट में ज़रूरत से ज़्यादा फ्रेम हैं तो N फ्रेम्स के बाद रुक जाएं। हर फ्रेम को उसके अपने PNG के रूप में सेव किया जाता है, जिसका नाम frame-01.png, frame-02.png आदि होता है।*
+
+### ▣ Nirbhar Frame — बॉर्डर और मैट
+
+तस्वीर के चारों ओर बॉर्डर, मैट या प्रिंट फ्रेम लगाता है, साथ में चाहें तो गोल कोने, ड्रॉप शैडो और एक पतली हेयरलाइन।
+
+*Frame width पिक्सल में मार्जिन सेट करता है, Frame colour उसे रंगता है, और Rounded corners बाहरी किनारे को मुलायम करता है। Drop shadow फ्रेम को पेज से उठा देता है, और हेयरलाइन तस्वीर के ठीक अंदर एक पतली लाइन खींचती है, जैसे प्रिंट माउंट काटा जाता है। रिज़ल्ट एक नए डॉक्युमेंट के रूप में खुलता है, क्योंकि फ्रेम ओरिजिनल पिक्सल के बाहर होता है।*
+
+### ⠿ Nirbhar Grain — फ़िल्म ग्रेन और विग्नेट
+
+फ़िल्म ग्रेन और विग्नेट जोड़ता है, जैसे पुराना लेंस और फ़िल्म स्टॉक करते हैं।
+
+*Grain strength तय करता है कि कितना नॉइज़ जोड़ना है, Grain size तय करता है कि यह एक पिक्सल से कितना मोटा हो, और Vignette कोनों को गहरा करता है। Variation रैंडम पैटर्न बदलता है, बाकी कुछ नहीं। ग्रेन तय (deterministic) है, इसलिए वही Variation हमेशा वही तस्वीर देता है — दो एक्सपोर्ट एक जैसे चाहिए तो यह काम आता है।*
 
 
 ### टिप्स

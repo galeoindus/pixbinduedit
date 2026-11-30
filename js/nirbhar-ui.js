@@ -761,6 +761,44 @@
           };
         });
       }
+    },
+    {
+      id: 'frame', icon: '▣', name: 'Nirbhar Frame', tag: 'Border & matte',
+      source: 'design', newDoc: true,
+      fields: [
+        { k: 'width', t: 'range', def: 40, min: 0, max: 240, step: 2, label: 'Frame width (px)' },
+        { k: 'color', t: 'color', def: '#ffffff', label: 'Frame colour' },
+        { k: 'radius', t: 'range', def: 0, min: 0, max: 80, step: 1, label: 'Rounded corners' },
+        { k: 'shadow', t: 'range', def: 0, min: 0, max: 60, step: 2, label: 'Drop shadow' },
+        { k: 'hairline', t: 'check', def: false, label: 'Hairline inside the frame' },
+        { k: 'hairColor', t: 'color', def: '#c8ccd4', label: 'Hairline colour' }
+      ],
+      run: function (img, v, scale) {
+        var k = scale || 1;
+        return N.frameImage(img, {
+          width: Math.round(v.width * k),
+          color: v.color,
+          radius: Math.round(v.radius * k),
+          shadow: Math.round(v.shadow * k),
+          hairline: v.hairline,
+          hairlineColor: v.hairColor
+        });
+      }
+    },
+    {
+      id: 'grain', icon: '⠿', name: 'Nirbhar Grain', tag: 'Film grain & vignette',
+      source: 'design',
+      fields: [
+        { k: 'amount', t: 'range', def: 35, min: 0, max: 100, step: 5, label: 'Grain strength %' },
+        { k: 'size', t: 'range', def: 1, min: 1, max: 6, step: 1, label: 'Grain size (px)' },
+        { k: 'vignette', t: 'range', def: 0, min: 0, max: 100, step: 5, label: 'Vignette %' },
+        { k: 'seed', t: 'range', def: 7, min: 0, max: 200, step: 1, label: 'Variation' }
+      ],
+      run: function (img, v) {
+        return N.grain(img, {
+          amount: v.amount, size: v.size, vignette: v.vignette, seed: v.seed
+        });
+      }
     }
   ];
 

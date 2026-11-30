@@ -4,7 +4,7 @@ A free, open-source pixel art **and text** editor that runs entirely in your bro
 
 **Live editor:** [pixbinduedit.pages.dev](https://pixbinduedit.pages.dev/)
 
-**Nirbhar toolkit:** eighteen offline tools inside the editor — background remover, photo enhancer, upscaler, photo-to-pixel-art converter, neon glow, animated GIF maker, sprite-sheet slicer, PDF maker, icon pack, SVG export, generative art and more. No upload, no account, no model download. See the [manual](docs/NIRBHAR_MANUAL.md).
+**Nirbhar toolkit:** twenty offline tools inside the editor — background remover, photo enhancer, upscaler, photo-to-pixel-art converter, neon glow, animated GIF maker, sprite-sheet slicer, PDF maker, icon pack, SVG export, generative art and more. No upload, no account, no model download. See the [manual](docs/NIRBHAR_MANUAL.md).
 
 ![PixbinduEdit screenshot](docs/preview.png)
 
@@ -119,7 +119,7 @@ The modes follow the job you picked on the start screen: *Create a design* and *
 
 ## Nirbhar — the offline toolkit
 
-**Nirbhar** (निर्भर, "self-reliant") is a panel of eighteen tools that do the jobs
+**Nirbhar** (निर्भर, "self-reliant") is a panel of twenty tools that do the jobs
 people normally leave the browser for — remove a background, upscale a photo,
 make a PDF, build a favicon — and does them here, on your machine, with no
 upload, no account, no API key and no model download. Open it from the
@@ -203,7 +203,7 @@ fonts/              the twelve web fonts, self-hosted (no font CDN)
 tests/core.test.js  unit tests for js/core.js
 tests/nirbhar.test.js  unit tests for js/nirbhar.js
 tests/responsive.test.js  responsive layout, device profile and pointer gesture regression checks
-tests/manual.test.js  checks the English and Hindi manuals cover all eighteen tools
+tests/manual.test.js  checks the English and Hindi manuals cover all twenty tools
 tests/ui.js         headless browser test: boots the app and drives every control
 manifest.json       PWA manifest (installable app)
 404.html            the not-found page — noindex, never crawled into the index

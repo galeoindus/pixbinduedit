@@ -9,12 +9,12 @@ const hindi = manual.split('## हिन्दी')[1];
 const tools = [
   'Cut', 'Clear', 'Zoom', 'Tone', 'Tile', 'Pal', 'Paper',
   'Sheet', 'Vector', 'Art', 'ID', 'Collage', 'Seal', 'Batch',
-  'Pixel', 'Glow', 'Motion', 'Grid'
+  'Pixel', 'Glow', 'Motion', 'Grid', 'Frame', 'Grain'
 ];
 
-test('English and Hindi manuals document all eighteen Nirbhar tools', () => {
+test('English and Hindi manuals document all twenty Nirbhar tools', () => {
   assert.ok(hindi, 'Hindi manual section exists');
-  assert.match(hindi, /### अठारह टूल्स/);
+  assert.match(hindi, /### बीस टूल्स/);
   for (const name of tools) {
     assert.match(english, new RegExp('^### .*Nirbhar ' + name + '(?:\\s|—)', 'm'), 'English manual: ' + name);
     assert.match(hindi, new RegExp('^### .*Nirbhar ' + name + '(?:\\s|—)', 'm'), 'Hindi manual: ' + name);
@@ -44,7 +44,7 @@ test('the copy that quotes the tool count agrees with the tools that ship', () =
   const words = { 14: 'fourteen', 16: 'sixteen', 18: 'eighteen', 20: 'twenty' };
   const word = words[count];
   assert.ok(word, 'there is a word for a count of ' + count);
-  assert.ok(count >= 18, 'the toolkit still ships at least eighteen tools');
+  assert.ok(count >= 20, 'the toolkit still ships at least twenty tools');
 
   const index = readFileSync(require.resolve('../index.html'), 'utf8');
   const app = readFileSync(require.resolve('../js/app.js'), 'utf8');
