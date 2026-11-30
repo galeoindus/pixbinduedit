@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Pixel Studio Edit — deploy to Cloudflare Pages.
+ * PixbinduEdit — deploy to Cloudflare Pages.
  *
  * A Pages project has to exist before anything can be published to it, and a
  * fresh Cloudflare account has none: `wrangler pages deploy` answers

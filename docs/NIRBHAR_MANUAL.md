@@ -21,6 +21,8 @@ Nirbhar means self-reliant. It is the offline toolbox built into PixbinduEdit: t
 
 ### The twenty tools
 
+Every tool below works on a copy: your original stays as it was.
+
 ### ✂ Nirbhar Cut — Background remover
 
 Removes the background from a photo, logo or scan and keeps the subject.
@@ -91,7 +93,7 @@ Crops a photo to passport size and lays many copies on one print sheet.
 
 Lays several photos on one grid, cropped to the same cells.
 
-*Add the photos, choose how many columns, the cell size and the gap, then pick Fill the cell for a tidy grid or Whole photo to keep every edge. The result opens as a new document, ready to export or to turn into a PDF with Nirbhar Paper.*
+*Add the photos, choose how many columns, the cell size and the gap, then pick Fill the cell for a tidy grid or Whole photo to keep every edge. Press Open as new document to keep working on the grid at full size, or Add as new layer to place it in this document; from there it can go into a PDF with Nirbhar Paper.*
 
 ### Ⓝ Nirbhar Seal — Watermark & stamp
 

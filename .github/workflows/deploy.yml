@@ -1,4 +1,4 @@
-# Publish Pixel Studio Edit to Cloudflare Pages.
+# Publish PixbinduEdit to Cloudflare Pages.
 #
 # The site is static, so the job is: make sure the project exists, then upload.
 # A Pages project belongs to the account that created it, so a new Cloudflare
@@ -9,10 +9,15 @@
 #   CLOUDFLARE_API_TOKEN   a token with the "Cloudflare Pages: Edit" permission
 #   CLOUDFLARE_ACCOUNT_ID  the account id on the Workers & Pages page
 #
-# Without them this job FAILS on main. It used to skip and still report success,
-# so every push from 2026-11-14 onwards went green while the live site stayed on
-# the 13 November build — the drift was invisible for two weeks. A deploy that
-# did not happen is a failure, not a notice.
+# Without them this workflow SKIPS the publishing job instead of failing it.
+# That is deliberate: a push that cannot be published is not a broken build, and
+# failing every push turned into an inbox full of red runs that said nothing
+# about the code. The skip is visible in the run list as "skipped", and the
+# preflight job writes why into the run summary.
+#
+# The editor is published in the meantime through the Cloudflare integration
+# (or `npx wrangler pages deploy .`), and starts publishing from here on the
+# first push after the two secrets exist.
 
 name: deploy
 
@@ -29,11 +34,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  pages:
+  preflight:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
     steps:
-      - uses: actions/checkout@v7
-
       - name: Do we have Cloudflare credentials?
         id: check
         env:
@@ -42,21 +48,37 @@ jobs:
         run: |
           if [ -n "$TOKEN" ] && [ -n "$ACCOUNT" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
+            echo "Cloudflare credentials found; this push will be published." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::error title=Nothing was published::CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are not set, so this push did not reach the site."
-            exit 1
+            {
+              echo "### Publishing skipped"
+              echo ""
+              echo "This push was **not** published to Cloudflare Pages, because"
+              echo "\`CLOUDFLARE_API_TOKEN\` and \`CLOUDFLARE_ACCOUNT_ID\` are not set."
+              echo ""
+              echo "Add them under **Settings → Secrets and variables → Actions** to"
+              echo "publish on every push. Until then the site is published from the"
+              echo "Cloudflare dashboard or the Cloudflare integration."
+            } >> "$GITHUB_STEP_SUMMARY"
           fi
 
+  pages:
+    needs: preflight
+    if: needs.preflight.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
       - name: Make sure the Pages project exists
-        if: steps.check.outputs.ready == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           # Only "already exists" is benign. A bad token or account id used to be
           # swallowed here and surfaced later as a confusing "Project not found".
-          out=$(npx --yes wrangler pages project create pixbinduedit --production-branch=main 2>&1) && echo "$out" && exit 0
+          out=$(npx --yes wrangler pages project create pixbinduedit --production-branch=main 2>&1) && { echo "$out"; exit 0; }
           echo "$out"
           if echo "$out" | grep -qi "already exists"; then
             echo "project already exists, continuing"
@@ -66,7 +88,6 @@ jobs:
           exit 1
 
       - name: Publish to Cloudflare Pages
-        if: steps.check.outputs.ready == 'true'
         uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}

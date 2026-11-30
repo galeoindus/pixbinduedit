@@ -677,6 +677,8 @@
     }
 
     byId('zoom-label').textContent = Math.round(z * 100) + '%';
+    var cvEl = byId('screen');
+    if (cvEl) cvEl.setAttribute('aria-label', 'Artwork canvas, ' + S.w + ' by ' + S.h + ' pixels');
   }
 
   function normalizeRect(a, b) {
@@ -3094,9 +3096,14 @@
     on('bg-remove-white', 'click', function () { removeBackground(true); });
 
     // start screen
+    /* The start screen covers the editor, so the editor must leave the
+       accessibility tree with it: a screen reader was reading both screens at
+       once, tabs and sliders included. */
     function hideStart() {
       var st = byId('start');
       if (st) st.hidden = true;
+      var appRoot = byId('app');
+      if (appRoot) { appRoot.removeAttribute('aria-hidden'); appRoot.removeAttribute('inert'); }
     }
     on('start-design', 'click', function () { hideStart(); S.crisp = false; byId('q-crisp').classList.remove('on'); newDocDialog(); });
     on('start-photo', 'click', function () { hideStart(); S.crisp = false; byId('q-crisp').classList.remove('on'); S.importMode = 'photo'; byId('file-import').click(); });
@@ -3434,6 +3441,8 @@
       b.onclick = function () {
         var st = byId('start');
         if (st) st.hidden = true;
+        var appRoot = byId('app');
+        if (appRoot) { appRoot.removeAttribute('aria-hidden'); appRoot.removeAttribute('inert'); }
         applyTemplate(t.id);
       };
       box.appendChild(b);

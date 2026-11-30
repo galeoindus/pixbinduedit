@@ -56,7 +56,7 @@
   "license": "https://github.com/galeoindus/pixbinduedit/blob/main/LICENSE",
   "image": "https://pixbinduedit.pages.dev/docs/preview.png",
   "screenshot": "https://pixbinduedit.pages.dev/docs/preview.png",
-  "softwareVersion": "6",
+  "softwareVersion": "1.3.0",
   "datePublished": "2026-11-01",
   "dateModified": "2026-11-30",
   "sameAs": [
@@ -91,7 +91,7 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%2312141a'/><rect x='3' y='3' width='5' height='5' fill='%236ee7b7'/><rect x='8' y='8' width='5' height='5' fill='%2338bdf8'/></svg>">
 </head>
 <body>
-<div class="start" id="start">
+<div class="start" id="start" role="dialog" aria-modal="true" aria-label="Start">
   <div class="start-inner">
     <h1>pix<span>bindu</span>edit</h1>
     <p class="start-sub">Text graphics, photos and pixel art — one canvas, editable layers, all on your device.</p>
@@ -124,12 +124,12 @@
   </div>
 </div>
 
-<div class="app" id="app">
+<div class="app" id="app" aria-hidden="true" inert>
 
   <header class="topbar">
     <div class="brand">pix<span>bindu</span>edit</div>
     <button class="chip" id="doc-chip" title="Canvas size — click to change">64 × 64</button>
-    <span class="save-status" id="save-status">Saved</span>
+    <span class="save-status" id="save-status" role="status" aria-live="polite">Saved</span>
     <div class="spacer"></div>
     <button class="icon-btn" id="btn-undo" aria-label="Undo" title="Undo (Ctrl+Z)">↶</button>
     <button class="icon-btn" id="btn-redo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)">↷</button>
@@ -153,7 +153,7 @@
   </div>
 
   <main class="workspace">
-    <aside class="rail" id="rail">
+    <aside class="rail" id="rail" aria-label="Tools">
       <button class="tool active" data-tool="pencil" title="Pencil (B)" aria-pressed="true">
         <svg viewBox="0 0 24 24"><path d="M4 20l4-1 10-10-3-3L5 16l-1 4z"/><path d="M14 6l3 3"/></svg><span>Pen</span>
       </button>
@@ -209,9 +209,9 @@
         
     <div class="spacer"></div>
         <div class="zoombox">
-          <button id="zoom-out" title="Zoom out">−</button>
+          <button id="zoom-out" title="Zoom out" aria-label="Zoom out">−</button>
           <span id="zoom-label">800%</span>
-          <button id="zoom-in" title="Zoom in">+</button>
+          <button id="zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
           <button id="zoom-fit" title="Fit">Fit</button>
         </div>
       </div>
@@ -224,9 +224,10 @@
 
       <div class="stage-wrap" id="stage-wrap">
         <div class="stage" id="stage">
-          <canvas id="bg-layer" width="64" height="64"></canvas>
-          <canvas id="screen" width="64" height="64"></canvas>
-          <canvas id="overlay" width="64" height="64"></canvas>
+          <canvas id="bg-layer" width="64" height="64" aria-hidden="true"></canvas>
+          <canvas id="screen" width="64" height="64" role="img"
+                  aria-label="Artwork canvas, 64 by 64 pixels"></canvas>
+          <canvas id="overlay" width="64" height="64" aria-hidden="true"></canvas>
         </div>
       </div>
 
@@ -237,7 +238,7 @@
       </div>
     </section>
 
-    <aside class="side" id="side">
+    <aside class="side" id="side" aria-label="Editor panels">
       <button type="button" class="sheet-grab" id="sheet-grab" aria-label="Toggle editor panel" aria-controls="sheet-body" aria-expanded="false"></button>
       <!-- A tab strip that announced eight plain buttons and no state. The
            roles, aria-selected, aria-controls and roving tabindex below are kept
@@ -273,7 +274,7 @@
           </div>
           <div class="row" id="grad-row" hidden><label for="text-grad2">2nd colour</label><input type="color" id="text-grad2" value="#38bdf8"><span class="hint-inline">gradient end</span></div>
 
-          <h4>Style</h4>
+          <h4 role="heading" aria-level="2">Style</h4>
           <div class="row"><label for="text-stroke">Stroke</label><input type="range" id="text-stroke" min="0" max="8" value="0"><b id="text-stroke-val">0</b><input type="color" id="text-stroke-color" aria-label="Stroke colour" value="#000000"></div>
           <div class="row"><label for="text-shadow">Shadow</label><input type="range" id="text-shadow" min="0" max="12" value="0"><b id="text-shadow-val">0</b><input type="color" id="text-shadow-color" aria-label="Shadow colour" value="#000000"></div>
           <div class="row"><label for="text-curve">Curve</label><input type="range" id="text-curve" min="-100" max="100" value="0"><b id="text-curve-val">0</b></div>
@@ -307,7 +308,7 @@
 
         <!-- ----------------------------------------------------------- PHOTO -->
         <section class="pane" id="pane-photo" role="tabpanel" aria-labelledby="tab-photo" tabindex="0" data-pane="photo">
-          <h4>One-tap pixel art</h4>
+          <h4 role="heading" aria-level="2">One-tap pixel art</h4>
           <div class="row"><label for="px-block">Pixel size</label><input type="range" id="px-block" min="1" max="16" value="4"><b id="px-block-val">4</b></div>
           <div class="row tight">
             <button class="btn primary" id="px-make">Make pixel art</button>
@@ -315,7 +316,7 @@
           </div>
           <p class="hint">Only used when you press Make pixel art: it resamples the layer to a coarser pixel size and snaps the colours to your palette. Your imported photo stays smooth until you ask for this.</p>
 
-          <h4>Resize &amp; crop</h4>
+          <h4 role="heading" aria-level="2">Resize &amp; crop</h4>
           <div class="row tight">
             <button class="btn" data-scale="0.25">25%</button>
             <button class="btn" data-scale="0.5">50%</button>
@@ -324,7 +325,7 @@
           </div>
           <button class="btn" id="photo-crop">Crop to selection</button>
 
-          <h4>Background</h4>
+          <h4 role="heading" aria-level="2">Background</h4>
           <div class="row tight">
             <button class="btn" id="bg-auto">Auto remove</button>
             <button class="btn" id="bg-white2">Remove white</button>
@@ -332,7 +333,7 @@
           <button class="btn" id="bg-ai">AI remove background (beta)</button>
           <p class="hint" id="bg-ai-note">Runs a segmentation model inside your browser — the first run downloads about 40 MB once, and the image never leaves your device.</p>
 
-          <h4>Colour &amp; tone</h4>
+          <h4 role="heading" aria-level="2">Colour &amp; tone</h4>
           <div class="grid3">
             <button class="btn" data-fx="grayscale">B&amp;W</button>
             <button class="btn" data-fx="sepia">Sepia</button>
@@ -361,7 +362,7 @@
             <button class="btn" id="add-swatch">Add colour</button>
             <button class="btn" id="reset-palette">Reset</button>
           </div>
-          <h4>Background</h4>
+          <h4 role="heading" aria-level="2">Background</h4>
           <div class="row tight">
             <button class="btn" id="bg-colour">Fill colour</button>
             <button class="btn" id="bg-gradient">Linear</button>
@@ -372,7 +373,7 @@
 
         <!-- ---------------------------------------------------------- LAYERS -->
         <section class="pane" id="pane-layers" role="tabpanel" aria-labelledby="tab-layers" tabindex="0" data-pane="layers">
-          <h4>Objects <span class="hint-inline">editable</span></h4>
+          <h4 role="heading" aria-level="2">Objects <span class="hint-inline">editable</span></h4>
           <div class="objects" id="objects"></div>
           <div class="row tight">
             <button class="btn" data-add-shape="rect">+ Rect</button>
@@ -391,7 +392,7 @@
           </div>
           <p class="hint">With an object selected, arrow keys nudge it by 1 px; Shift + arrow moves 10 px.</p>
           <p class="hint">Text and shapes stay editable: tap one to select, drag on the canvas to move it, then change font, colour or style in the Text tab.</p>
-          <h4>Layers</h4>
+          <h4 role="heading" aria-level="2">Layers</h4>
           <div class="layers" id="layers"></div>
           <div class="row tight">
             <button class="btn" id="group-add">+ Group</button>
@@ -417,7 +418,7 @@
           </div>
           <div class="row"><label for="layer-opacity">Opacity</label><input type="range" id="layer-opacity" min="0" max="100" value="100"><b id="layer-opacity-val">100</b></div>
           <div class="row"><label for="layer-blend">Blend</label><select id="layer-blend"><option value="normal">Normal</option><option value="multiply">Multiply</option><option value="screen">Screen</option><option value="overlay">Overlay</option><option value="darken">Darken</option><option value="lighten">Lighten</option><option value="difference">Difference</option></select></div>
-          <h4>Layer effects</h4>
+          <h4 role="heading" aria-level="2">Layer effects</h4>
           <div class="grid3"><button class="btn" data-fx="blur">Blur</button><button class="btn" data-fx="outline">Outline</button><button class="btn" data-fx="shadow">Shadow</button></div>
           <button class="btn" id="layer-clear">Clear layer</button>
           <p class="hint">Tap a layer to make it active, tap the eye to hide it, tap the lock to protect it, double-tap the name to rename.</p>
@@ -425,7 +426,7 @@
 
         <!-- --------------------------------------------------------- EFFECTS -->
         <section class="pane" id="pane-effects" role="tabpanel" aria-labelledby="tab-effects" tabindex="0" data-pane="effects">
-          <h4>Adjust <span class="hint-inline">live preview</span></h4>
+          <h4 role="heading" aria-level="2">Adjust <span class="hint-inline">live preview</span></h4>
           <div class="row"><label for="fx-brightness">Bright</label><input type="range" id="fx-brightness" min="-100" max="100" value="0"><b id="fx-brightness-val">0</b></div>
           <div class="row"><label for="fx-contrast">Contrast</label><input type="range" id="fx-contrast" min="-100" max="100" value="0"><b id="fx-contrast-val">0</b></div>
           <div class="row"><label for="fx-saturation">Colour</label><input type="range" id="fx-saturation" min="-100" max="100" value="0"><b id="fx-saturation-val">0</b></div>
@@ -435,7 +436,7 @@
             <button class="btn" id="fx-reset">Reset</button>
           </div>
 
-          <h4>Filters</h4>
+          <h4 role="heading" aria-level="2">Filters</h4>
           <div class="grid3">
             <button class="btn" data-fx="invert">Invert</button>
             <button class="btn" data-fx="grayscale">Grey</button>
@@ -452,11 +453,11 @@
           <div class="row"><label for="fx-noise">Noise</label><input type="range" id="fx-noise" min="1" max="80" value="24"><b id="fx-noise-val">24</b></div>
           <div class="row"><label for="outline-width">Outline</label><input type="range" id="outline-width" min="1" max="6" value="1"><b id="outline-width-val">1</b><input type="color" id="outline-color" aria-label="Outline colour" value="#000000"></div>
 
-          <h4>Shadow</h4>
-          <div class="row"><label for="shadow-dx">X</label><input type="range" id="shadow-dx" min="-12" max="12" value="2"><b id="shadow-dx-val">2</b><label for="shadow-dy">Y</label><input type="range" id="shadow-dy" min="-12" max="12" value="2"><b id="shadow-dy-val">2</b></div>
+          <h4 role="heading" aria-level="2">Shadow</h4>
+          <div class="row"><label for="shadow-dx">Shadow X</label><input type="range" id="shadow-dx" min="-12" max="12" value="2"><b id="shadow-dx-val">2</b><label for="shadow-dy">Shadow Y</label><input type="range" id="shadow-dy" min="-12" max="12" value="2"><b id="shadow-dy-val">2</b></div>
           <div class="row"><label for="shadow-color">Colour</label><input type="color" id="shadow-color" value="#000000"><button class="btn" data-fx="shadow">Drop shadow</button></div>
 
-          <h4>Palette &amp; dither</h4>
+          <h4 role="heading" aria-level="2">Palette &amp; dither</h4>
           <div class="row"><label for="dither-palette">Target</label><select id="dither-palette"></select></div>
           <div class="grid3">
             <button class="btn" id="do-quantize">Reduce</button>
@@ -464,7 +465,7 @@
             <button class="btn" id="do-dither-bayer">Bayer</button>
           </div>
 
-          <h4>Remove background</h4>
+          <h4 role="heading" aria-level="2">Remove background</h4>
           <div class="row"><label for="bg-tolerance">Tolerance</label><input type="range" id="bg-tolerance" min="0" max="120" value="24"><b id="bg-tolerance-val">24</b></div>
           <div class="row tight">
             <button class="btn" id="bg-remove-colour">Remove primary</button>
@@ -506,7 +507,7 @@
 
         <!-- ---------------------------------------------------------- NIRBHAR -->
         <section class="pane" id="pane-nirbhar" role="tabpanel" aria-labelledby="tab-nirbhar" tabindex="0" data-pane="nirbhar">
-          <div id="nirbhar-hub"></div>
+          <div id="nirbhar-hub" lang="en"></div>
         </section>
 
       </div>

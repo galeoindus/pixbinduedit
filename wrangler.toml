@@ -1,9 +1,9 @@
-# Pixel Studio Edit — Cloudflare Pages configuration.
+# PixbinduEdit — Cloudflare Pages configuration.
 #
 # The editor is one static page with no build step, so Pages only needs to know
 # where the files are.
 #
-#   npm run deploy
+#   node scripts/deploy.mjs
 #
 # or by hand — the first command is the one that is easy to forget:
 #
