@@ -2,7 +2,13 @@
    Cache-first for the app shell, network-first for everything else.
    The Nirbhar toolkit and the self-hosted fonts are part of the shell, so the
    editor keeps working with the network switched off. */
-const VERSION = 'pixbinduedit-v19';
+const VERSION = 'pixbinduedit-v20';
+
+/* Fingerprint of every shell file's contents. The shell is served cache-first,
+   so a file that changes without a version bump stays stale for returning
+   visitors; `node scripts/shell-fingerprint.mjs` checks this and `--write`
+   updates it, and CI runs the check on every push. */
+const SHELL_HASH = 'c0ad8ed708bafb98';
 /* 'index.html' is the one key for the document. './' used to be listed beside
    it, so the same page was fetched and stored twice under two keys that then
    drifted apart: navigations rewrote '/' while the offline fallback still read

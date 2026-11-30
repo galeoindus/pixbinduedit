@@ -8,6 +8,7 @@
  */
 
 import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -115,7 +116,9 @@ if (!existsSync(swPath)) {
   /* The shell is written with relative paths ('index.html', 'fonts/x.woff2')
      because the editor is served from a sub-path. The old regex only matched
      paths that started with a slash, so it quietly checked nothing at all. */
-  const start = sw.indexOf('const SHELL');
+  /* anchor on the array itself: 'const SHELL' also matches SHELL_HASH, and the
+     quoted words in the comment above the array then looked like entries */
+  const start = sw.indexOf('const SHELL = [');
   const end = start === -1 ? -1 : sw.indexOf('];', start);
   if (start === -1 || end === -1) {
     problems.push('sw.js has no SHELL array to check');
@@ -127,8 +130,27 @@ if (!existsSync(swPath)) {
     const resolved = shell.map((e) => new URL(e, 'https://x/').href);
     const dupe = resolved.filter((v, i) => resolved.indexOf(v) !== i);
     if (dupe.length) problems.push(`service worker precaches the same URL twice: ${[...new Set(dupe)].join(', ')}`);
-    if (!/const VERSION = '[^']+'/.test(sw)) problems.push('sw.js has no VERSION string');
     const unique = [...new Set(shell)];
+    if (!/const VERSION = '[^']+'/.test(sw)) problems.push('sw.js has no VERSION string');
+    /* The shell is cache-first, so a shell file that changes without a version
+       bump stays stale for returning visitors. The fingerprint is what catches
+       that: scripts/shell-fingerprint.mjs --write updates it. */
+    const recorded = (sw.match(/const SHELL_HASH = '([^']*)'/) || [])[1];
+    if (!recorded) problems.push('sw.js has no SHELL_HASH: the cache version cannot be checked');
+    else {
+      const digest = createHash('sha256');
+      for (const entry of unique.slice().sort()) {
+        const clean = entry.replace(/^(\.\/|\/)+/, '');
+        const file = join(ROOT, clean === '' ? 'index.html' : clean);
+        if (!existsSync(file)) continue;
+        digest.update(entry);
+        digest.update(readFileSync(file));
+      }
+      const actual = digest.digest('hex').slice(0, 16);
+      if (actual !== recorded) {
+        problems.push(`the service worker shell changed but sw.js was not bumped (${recorded} vs ${actual}); run node scripts/shell-fingerprint.mjs --write`);
+      }
+    }
     for (const entry of unique) {
       const clean = entry.replace(/^(\.\/|\/)+/, '');
       const target = clean === '' ? join(ROOT, 'index.html') : join(ROOT, clean);
