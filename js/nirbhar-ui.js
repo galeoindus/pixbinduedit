@@ -1019,10 +1019,21 @@
   /* ----------------------------------------------------------------- dialog */
 
   var activeOverlay = null;
+  /* who opened the dialog, so focus can go back there; and the preview debounce,
+     which has to die with the dialog that scheduled it */
+  var dialogOpener = null;
+  var dialogTimer = null;
+  var nbDialogSeq = 0;
 
   function closeDialog() {
+    /* a preview queued 180 ms ago would otherwise fire against markup that is
+       gone, and throw on the first byId() it reads */
+    clearTimeout(dialogTimer);
+    dialogTimer = null;
     if (activeOverlay) { activeOverlay.remove(); activeOverlay = null; }
     document.removeEventListener('keydown', escKey, true);
+    if (dialogOpener && dialogOpener.focus && document.contains(dialogOpener)) dialogOpener.focus();
+    dialogOpener = null;
   }
 
   function escKey(e) {
@@ -1041,15 +1052,17 @@
     TOOLS.forEach(function (t) { if (t.id === id) tool = t; });
     if (!tool) return;
     closeDialog();
+    dialogOpener = document.activeElement;
 
     var values = {};
     tool.fields.forEach(function (f) { values[f.k] = f.def; });
 
     var overlay = document.createElement('div');
     overlay.className = 'overlay nb-overlay';
+    var titleId = 'nb-title-' + (++nbDialogSeq);
     overlay.innerHTML =
-      '<div class="modal nb-modal">' +
-      '<h3><i class="nb-ico">' + tool.icon + '</i> ' + tool.name +
+      '<div class="modal nb-modal" role="dialog" aria-modal="true" aria-labelledby="' + titleId + '">' +
+      '<h3 id="' + titleId + '"><i class="nb-ico">' + tool.icon + '</i> ' + tool.name +
       ' <small class="nb-tag">' + toolText(tool.id, 'tag', tool.tag) + '</small></h3>' +
       '<div class="content nb-body">' +
       '<div class="nb-stage"><div class="nb-canvas-wrap"><canvas id="nb-preview" width="320" height="320"></canvas></div>' +
@@ -1073,6 +1086,10 @@
     activeOverlay = overlay;
     document.addEventListener('keydown', escKey, true);
     overlay.addEventListener('mousedown', function (e) { if (e.target === overlay) closeDialog(); });
+    /* the dialog announces itself and takes focus, the way the editor's own
+       dialogs do; closeDialog() hands focus back to the opener */
+    var firstField = overlay.querySelector('.nb-controls select, .nb-controls input, [data-apply]');
+    if (firstField && firstField.focus) firstField.focus();
 
     var cv = byId('nb-preview');
     var note = byId('nb-note');
@@ -1083,7 +1100,6 @@
 
     var lastResult = null;
     var lastFile = null;
-    var timer = null;
 
     if (tool.kind === 'palette') { applyBtn.textContent = T('ui.usePalette', 'Use as palette'); }
     /* a tool that only produces a file has nothing to put on a layer */
@@ -1159,8 +1175,8 @@
     }
 
     function schedule() {
-      clearTimeout(timer);
-      timer = setTimeout(refresh, 180);
+      clearTimeout(dialogTimer);
+      dialogTimer = setTimeout(refresh, 180);
     }
 
     function renderSwatches(list, harm) {
@@ -1367,10 +1383,12 @@
 
   function openManualNow() {
     closeDialog();
+    dialogOpener = document.activeElement;
     var overlay = document.createElement('div');
     overlay.className = 'overlay nb-overlay';
-    overlay.innerHTML = '<div class="modal nb-modal nb-modal-wide">' +
-      '<h3>' + T('ui.manualTitle', 'Nirbhar manual') + '</h3>' +
+    var titleId = 'nb-title-' + (++nbDialogSeq);
+    overlay.innerHTML = '<div class="modal nb-modal nb-modal-wide" role="dialog" aria-modal="true" aria-labelledby="' + titleId + '">' +
+      '<h3 id="' + titleId + '">' + T('ui.manualTitle', 'Nirbhar manual') + '</h3>' +
       '<div class="content nb-manual-wrap">' + manualHtml() + '</div>' +
       '<div class="actions"><button class="btn primary" data-close>' + T('ui.close', 'Close') + '</button></div></div>';
     document.body.appendChild(overlay);
@@ -1378,11 +1396,18 @@
     document.addEventListener('keydown', escKey, true);
     overlay.addEventListener('mousedown', function (e) { if (e.target === overlay) closeDialog(); });
     overlay.querySelector('[data-close]').onclick = closeDialog;
+    var firstLang = overlay.querySelector('[data-nb-lang]');
+    if (firstLang && firstLang.focus) firstLang.focus();
     overlay.querySelectorAll('[data-nb-lang]').forEach(function (b) {
       b.onclick = function () {
-        setLang(b.getAttribute('data-nb-lang'));
+        var code = b.getAttribute('data-nb-lang');
+        setLang(code);
         overlay.querySelector('.nb-manual-wrap').innerHTML = manualHtml();
         openManualBound(overlay);
+        /* the wrapper holding the pressed button was just replaced, so focus
+           would fall to <body> and the next Tab would start from the top */
+        var again = overlay.querySelector('[data-nb-lang="' + code + '"]');
+        if (again && again.focus) again.focus();
       };
     });
     openManualBound(overlay);
@@ -1391,9 +1416,14 @@
   function openManualBound(overlay) {
     overlay.querySelectorAll('[data-nb-lang]').forEach(function (b) {
       b.onclick = function () {
-        setLang(b.getAttribute('data-nb-lang'));
+        var code = b.getAttribute('data-nb-lang');
+        setLang(code);
         overlay.querySelector('.nb-manual-wrap').innerHTML = manualHtml();
         openManualBound(overlay);
+        /* the wrapper holding the pressed button was just replaced, so focus
+           would fall to <body> and the next Tab would start from the top */
+        var again = overlay.querySelector('[data-nb-lang="' + code + '"]');
+        if (again && again.focus) again.focus();
       };
     });
     overlay.querySelector('[data-close]').onclick = closeDialog;

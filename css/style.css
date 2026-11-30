@@ -604,8 +604,12 @@ input[type="color"] {
 
 /* ------------------------------------------------------------------- toast */
 
+/* Above the dialog scrim: a tool that fails while its dialog is open raises
+   its toast from inside the modal, and at z-index 90 it was painted under the
+   overlay, so a failure looked like a button that did nothing. */
 #toast {
   position: fixed;
+  z-index: 130;
   left: 50%;
   bottom: 28px;
   transform: translateX(-50%) translateY(16px);

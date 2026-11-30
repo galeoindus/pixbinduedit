@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>PixbinduEdit — pixel art &amp; text editor</title>
 <meta name="description" content="PixbinduEdit is a free, open-source pixel art and text editor in your browser: 3D text, gradients, layers, palettes, dithering and PNG export.">
-<meta name="theme-color" content="#12141a">
+<meta name="theme-color" content="#0e1116">
 <!-- What Google may keep from this page. The canonical below is the only
      address that should ever appear in a result; see 404.html for everything
      that must not. -->
@@ -154,43 +154,43 @@
 
   <main class="workspace">
     <aside class="rail" id="rail">
-      <button class="tool active" data-tool="pencil" title="Pencil (B)">
+      <button class="tool active" data-tool="pencil" title="Pencil (B)" aria-pressed="true">
         <svg viewBox="0 0 24 24"><path d="M4 20l4-1 10-10-3-3L5 16l-1 4z"/><path d="M14 6l3 3"/></svg><span>Pen</span>
       </button>
-      <button class="tool" data-tool="eraser" title="Eraser (E)">
+      <button class="tool" data-tool="eraser" title="Eraser (E)" aria-pressed="false">
         <svg viewBox="0 0 24 24"><path d="M4 16l7-7 6 6-3 3H7l-3-2z"/><path d="M11 9l6-6 6 6-6 6"/></svg><span>Erase</span>
       </button>
-      <button class="tool" data-tool="bucket" title="Fill bucket (G)">
+      <button class="tool" data-tool="bucket" title="Fill bucket (G)" aria-pressed="false">
         <svg viewBox="0 0 24 24"><path d="M5 11l7-7 7 7-7 7-7-7z"/><path d="M19 15c1.3 2 2 3 2 4a2 2 0 1 1-4 0c0-1 .7-2 2-4z"/></svg><span>Fill</span>
       </button>
-      <button class="tool" data-tool="picker" title="Eyedropper (I)">
+      <button class="tool" data-tool="picker" title="Eyedropper (I)" aria-pressed="false">
         <svg viewBox="0 0 24 24"><path d="M14 4l6 6-2 2-1-1-7 7-4 1 1-4 7-7-1-1 1-3z"/></svg><span>Pick</span>
       </button>
       <div class="rail-sep"></div>
-      <button class="tool" data-tool="line" title="Line (L)">
+      <button class="tool" data-tool="line" title="Line (L)" aria-pressed="false">
         <svg viewBox="0 0 24 24"><path d="M5 19L19 5"/></svg><span>Line</span>
       </button>
-      <button class="tool" data-tool="rect" title="Rectangle (R)">
+      <button class="tool" data-tool="rect" title="Rectangle (R)" aria-pressed="false">
         <svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1"/></svg><span>Rect</span>
       </button>
-      <button class="tool" data-tool="ellipse" title="Ellipse (O)">
+      <button class="tool" data-tool="ellipse" title="Ellipse (O)" aria-pressed="false">
         <svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8" ry="7"/></svg><span>Oval</span>
       </button>
       <div class="rail-sep"></div>
-      <button class="tool" data-tool="select" title="Select &amp; move (M)">
+      <button class="tool" data-tool="select" title="Select &amp; move (M)" aria-pressed="false">
         <svg viewBox="0 0 24 24"><path d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/><path d="M4 12h16" stroke-dasharray="2 2"/></svg><span>Select</span>
       </button>
-      <button class="tool" data-tool="crop" title="Crop to a rectangle (C)">
+      <button class="tool" data-tool="crop" title="Crop to a rectangle (C)" aria-pressed="false">
         <svg viewBox="0 0 24 24"><path d="M6 2v16h16"/><path d="M2 6h16v16"/></svg><span>Crop</span>
       </button>
-      <button class="tool" data-tool="text" title="Text (T)">
+      <button class="tool" data-tool="text" title="Text (T)" aria-pressed="false">
         <svg viewBox="0 0 24 24"><path d="M5 6h14M12 6v13M9 19h6"/></svg><span>Text</span>
       </button>
-      <button class="tool" data-tool="hand" title="Pan (H)">
+      <button class="tool" data-tool="hand" title="Pan (H)" aria-pressed="false">
         <svg viewBox="0 0 24 24"><path d="M9 11V5a1.5 1.5 0 0 1 3 0v5M12 10V4a1.5 1.5 0 0 1 3 0v7M15 11V6a1.5 1.5 0 0 1 3 0v9a6 6 0 0 1-6 6h-1a5 5 0 0 1-5-5v-4a1.5 1.5 0 0 1 3 0"/></svg><span>Pan</span>
       </button>
       <div class="rail-sep"></div>
-      <button class="tool colours" id="rail-colours" title="Swap colours (X)" aria-label="Swap colours">
+      <button class="tool colours" id="rail-colours" title="Swap colours (X)" aria-label="Swap colours" aria-pressed="false">
         <i class="dot primary" id="rail-primary"></i>
         <i class="dot secondary" id="rail-secondary"></i>
       </button>
@@ -267,9 +267,9 @@
           </div>
           <div class="row"><label for="text-size">Size</label><input type="range" id="text-size" min="4" max="400" value="12"><b id="text-size-val">12</b></div>
           <div class="row tight">
-            <button class="toggle on" id="text-bold">Bold</button>
-            <button class="toggle" id="text-italic">Italic</button>
-            <button class="toggle" id="text-fill">Gradient</button>
+            <button class="toggle on" id="text-bold" aria-pressed="true">Bold</button>
+            <button class="toggle" id="text-italic" aria-pressed="false">Italic</button>
+            <button class="toggle" id="text-fill" aria-pressed="false">Gradient</button>
           </div>
           <div class="row" id="grad-row" hidden><label for="text-grad2">2nd colour</label><input type="color" id="text-grad2" value="#38bdf8"><span class="hint-inline">gradient end</span></div>
 
@@ -282,8 +282,8 @@
           <div class="row"><label for="text-align">Align</label><select id="text-align"><option value="left">Left</option><option value="center">Centre</option><option value="right">Right</option></select></div>
           <div class="row"><label for="text-depth">Depth</label><input type="range" id="text-depth" min="0" max="24" value="0"><b id="text-depth-val">0</b><input type="color" id="text-depth-color" aria-label="Depth colour" value="#2b2b3a"></div>
           <div class="row tight">
-            <button class="toggle" id="text-reflection">Reflection</button>
-            <button class="toggle" id="text-emboss">Emboss</button>
+            <button class="toggle" id="text-reflection" aria-pressed="false">Reflection</button>
+            <button class="toggle" id="text-emboss" aria-pressed="false">Emboss</button>
           </div>
           <div class="row tight">
             <button class="btn" data-style="plain">Plain</button>
@@ -484,7 +484,7 @@
             <p class="hint">Extrudes the text from the Text tab into a solid block.</p>
             <div class="row"><label for="td-depth">Depth</label><input type="range" id="td-depth" min="1" max="24" value="6"><b id="td-depth-val">6</b></div>
             <div class="row"><label for="td-angle">Angle</label><input type="range" id="td-angle" min="0" max="359" value="225"><b id="td-angle-val">225</b></div>
-            <div class="row"><label for="td-side">Side</label><input type="color" id="td-side" value="#2b2b3a"><button class="toggle on" id="td-shade">Shading</button></div>
+            <div class="row"><label for="td-side">Side</label><input type="color" id="td-side" value="#2b2b3a"><button class="toggle on" id="td-shade" aria-pressed="true">Shading</button></div>
             <div class="row tight">
               <button class="btn" data-3d="block">Block</button>
               <button class="btn" data-3d="deep">Deep</button>

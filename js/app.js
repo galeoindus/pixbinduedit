@@ -1373,9 +1373,20 @@
   function mergeDown() {
     if (S.active === 0) { toast('Nothing below to merge into'); return; }
     var top = S.layers[S.active], below = S.layers[S.active - 1];
+    /* merge what is on screen: the top layer through its mask, and with its
+       blend mode, so the picture does not change under the merge */
+    var src = top.canvas;
+    if (top.mask && top.mask.enabled && top.mask.canvas) {
+      src = offscreen(S.w, S.h);
+      var sc = src.getContext('2d');
+      sc.drawImage(top.canvas, 0, 0);
+      sc.globalCompositeOperation = 'destination-in';
+      sc.drawImage(top.mask.canvas, 0, 0);
+    }
     below.ctx.save();
     below.ctx.globalAlpha = top.opacity;
-    below.ctx.drawImage(top.canvas, 0, 0);
+    below.ctx.globalCompositeOperation = BLEND_MODES[safeBlendMode(top.blendMode)];
+    below.ctx.drawImage(src, 0, 0);
     below.ctx.restore();
     S.layers.splice(S.active, 1);
     S.active--;
@@ -1389,22 +1400,33 @@
     pushHistory(); render(); renderLayers();
   }
 
+  /* Every transform below rebuilds the layer canvases. The mask has to go
+     through the same transform: a mask left at the old size hides everything
+     outside its old rectangle, which silently erased the artwork. */
+  function drawThroughTransform(ctx, source, kind, nw, nh) {
+    ctx.save();
+    if (kind === 'flip-h') { ctx.translate(nw, 0); ctx.scale(-1, 1); }
+    else if (kind === 'flip-v') { ctx.translate(0, nh); ctx.scale(1, -1); }
+    else if (kind === 'rot-cw') { ctx.translate(nw, 0); ctx.rotate(Math.PI / 2); }
+    else if (kind === 'rot-ccw') { ctx.translate(0, nh); ctx.rotate(-Math.PI / 2); }
+    ctx.drawImage(source, 0, 0);
+    ctx.restore();
+  }
+
   function transformDoc(kind) {
     var rotate = (kind === 'rot-cw' || kind === 'rot-ccw');
     var nw = rotate ? S.h : S.w;
     var nh = rotate ? S.w : S.h;
     S.layers.forEach(function (l) {
       var cv = offscreen(nw, nh);
-      var c = cv.getContext('2d');
-      c.save();
-      if (kind === 'flip-h') { c.translate(nw, 0); c.scale(-1, 1); }
-      else if (kind === 'flip-v') { c.translate(0, nh); c.scale(1, -1); }
-      else if (kind === 'rot-cw') { c.translate(nw, 0); c.rotate(Math.PI / 2); }
-      else { c.translate(0, nh); c.rotate(-Math.PI / 2); }
-      c.drawImage(l.canvas, 0, 0);
-      c.restore();
+      drawThroughTransform(cv.getContext('2d'), l.canvas, kind, nw, nh);
       l.canvas = cv;
       l.ctx = cv.getContext('2d', { willReadFrequently: true });
+      if (l.mask && l.mask.canvas) {
+        var mc = offscreen(nw, nh);
+        drawThroughTransform(mc.getContext('2d'), l.mask.canvas, kind, nw, nh);
+        l.mask.canvas = mc;
+      }
     });
     S.w = nw; S.h = nh; S.sel = null; S.floating = null;
     pushHistory(); fitZoom(); render(); renderLayers(); updateStatus();
@@ -1418,6 +1440,11 @@
       cv.getContext('2d').drawImage(l.canvas, 0, 0, S.w, S.h, 0, 0, nw, nh);
       l.canvas = cv;
       l.ctx = cv.getContext('2d', { willReadFrequently: true });
+      if (l.mask && l.mask.canvas) {
+        var mc = offscreen(nw, nh);
+        mc.getContext('2d').drawImage(l.mask.canvas, 0, 0, S.w, S.h, 0, 0, nw, nh);
+        l.mask.canvas = mc;
+      }
     });
     S.w = nw; S.h = nh; S.sel = null; S.floating = null;
     pushHistory(); fitZoom(); render(); renderLayers(); updateStatus();
@@ -1495,10 +1522,17 @@
     var got = readLayer();
     if (!got) return;
     var params = effectParams(name);
+    /* the worker answers later: by then the layer may have been deleted, the
+       document resized, or another document opened, and putImageData would
+       either paint a detached canvas or throw IndexSizeError */
+    var w = S.w, h = S.h;
+    var stillHere = function () { return S.w === w && S.h === h && S.layers.indexOf(got.layer) >= 0; };
     workerEffect(name, got.img, params).then(function (out) {
-      got.layer.ctx.putImageData(new ImageData(new Uint8ClampedArray(out.data), S.w, S.h), 0, 0);
+      if (!stillHere()) return;
+      got.layer.ctx.putImageData(new ImageData(new Uint8ClampedArray(out.data), w, h), 0, 0);
       pushHistory(); render(); renderLayers();
     }).catch(function () {
+      if (!stillHere()) return;
       applyEffectSync(name, got);
     });
   }
@@ -2028,9 +2062,12 @@
     byId('text-line-height-val').textContent = Math.round((S.text.lineHeight || 1.25) * 100) + '%';
     byId('text-align').value = S.text.align || 'left';
     byId('text-fill').classList.toggle('on', S.text.gradient);
+    byId('text-fill').setAttribute('aria-pressed', S.text.gradient ? 'true' : 'false');
     byId('grad-row').hidden = !S.text.gradient;
     byId('text-reflection').classList.toggle('on', S.text.reflection);
+    byId('text-reflection').setAttribute('aria-pressed', S.text.reflection ? 'true' : 'false');
     byId('text-emboss').classList.toggle('on', S.text.emboss);
+    byId('text-emboss').setAttribute('aria-pressed', S.text.emboss ? 'true' : 'false');
   }
 
   /* ---------------------------------------------------------------- stickers */
@@ -2096,7 +2133,15 @@
     var input = byId('text-overlay-input');
     if (commit) {
       byId('text-content').value = input.value;
-      if (input.value.trim()) addText();
+      /* The overlay is "type here, at this point", so it always creates. It
+         used to call addText(), which updates the selected text object when
+         there is one: tapping a second spot retyped the first object instead
+         of adding the text where the user tapped. */
+      if (input.value.trim()) {
+        addTextObject(currentTextProps());
+        pushHistory(); renderObjects();
+        toast('Text added');
+      }
     }
     ov.hidden = true;
   }
@@ -2136,6 +2181,11 @@
       cv.getContext('2d').drawImage(l.canvas, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
       l.canvas = cv;
       l.ctx = cv.getContext('2d', { willReadFrequently: true });
+      if (l.mask && l.mask.canvas) {
+        var mc = offscreen(r.w, r.h);
+        mc.getContext('2d').drawImage(l.mask.canvas, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
+        l.mask.canvas = mc;
+      }
     });
     S.w = r.w; S.h = r.h; S.sel = null;
     pushHistory(); fitZoom(); render(); renderLayers(); updateStatus();
@@ -2324,6 +2374,10 @@
 
   function loadProject(obj) {
     if (!obj || !obj.layers || !obj.layers.length) { toast('Not a PixbinduEdit project'); return; }
+    /* A save queued for the previous document must not fire while this one is
+       still decoding its layers, or the recovery slot gets the blank canvas. */
+    clearTimeout(autosaveTimer);
+    autosaveTimer = null;
     S.w = obj.w || 64; S.h = obj.h || 64;
     S.layers = obj.layers.map(function (o) {
       var l = mkLayer(o.name || 'Layer');
@@ -2338,7 +2392,15 @@
     S.groupSeq = S.groups.reduce(function (n, g) { var id = /^g(\d+)$/.exec(g.id || ''); return id ? Math.max(n, +id[1] + 1) : n; }, 1);
     S.active = 0;
     S.objects = (obj.objects || []).map(function (o) { return Object.assign({}, o); });
+    /* keep newObjectId() ahead of the ids that came in the file, or a new
+       object reuses a loaded id and the two become one row */
+    S.objSeq = S.objects.reduce(function (m, o) {
+      var id = /^o(\d+)$/.exec(o.id || '');
+      return id ? Math.max(m, +id[1] + 1) : m;
+    }, 1);
     S.selectedObj = null;
+    /* transient state belongs to the document that was open, not this one */
+    S.sel = null; S.floating = null; S.preview = null; S.fxBase = null;
     if (Array.isArray(obj.palette) && obj.palette.length) { S.palette = obj.palette.slice(); renderPalette(); }
     renderObjects();
     var pending = S.layers.length;
@@ -2588,7 +2650,12 @@
       }
       URL.revokeObjectURL(url);
     };
-    im.onerror = function () { toast('Could not read that image'); URL.revokeObjectURL(url); };
+    im.onerror = function () {
+      /* a failed import must not leave "replace the whole document" armed for
+         the next file the user picks */
+      S.importMode = null;
+      toast('Could not read that image'); URL.revokeObjectURL(url);
+    };
     im.src = url;
   }
 
@@ -2724,7 +2791,10 @@
     $$('.tool[data-tool]').forEach(function (b) {
       b.onclick = function () {
         S.tool = b.dataset.tool;
-        $$('.tool[data-tool]').forEach(function (x) { x.classList.toggle('active', x === b); });
+        $$('.tool[data-tool]').forEach(function (x) {
+          x.classList.toggle('active', x === b);
+          x.setAttribute('aria-pressed', x === b ? 'true' : 'false');
+        });
         stage.style.cursor = S.tool === 'hand' ? 'grab' : (S.tool === 'text' ? 'text' : 'crosshair');
       };
     });
@@ -2776,31 +2846,31 @@
     });
     on('doc-chip', 'click', canvasDialog);
 
-    on('m-new', 'click', function () { byId('menu-pop').hidden = true; newDocDialog(); });
-    on('m-open', 'click', function () { byId('menu-pop').hidden = true; byId('file-open').click(); });
+    on('m-new', 'click', function () { setMenu(false); newDocDialog(); });
+    on('m-open', 'click', function () { setMenu(false); byId('file-open').click(); });
     on('m-save', 'click', function () {
-      byId('menu-pop').hidden = true;
+      setMenu(false);
       saveBlob(new Blob([JSON.stringify(projectObject())], { type: 'application/json' }), 'pixbinduedit-project.json');
       toast('Project saved');
     });
-    on('m-import', 'click', function () { byId('menu-pop').hidden = true; byId('file-import').click(); });
-    on('m-export', 'click', function () { byId('menu-pop').hidden = true; exportDialog(); });
-    on('m-export-svg', 'click', function () { byId('menu-pop').hidden = true; exportSvg(); });
-    on('m-templates', 'click', function () { byId('menu-pop').hidden = true; templatesDialog(); });
-    on('m-canvas', 'click', function () { byId('menu-pop').hidden = true; canvasDialog(); });
+    on('m-import', 'click', function () { setMenu(false); byId('file-import').click(); });
+    on('m-export', 'click', function () { setMenu(false); exportDialog(); });
+    on('m-export-svg', 'click', function () { setMenu(false); exportSvg(); });
+    on('m-templates', 'click', function () { setMenu(false); templatesDialog(); });
+    on('m-canvas', 'click', function () { setMenu(false); canvasDialog(); });
     on('m-nirbhar', 'click', function () {
-      byId('menu-pop').hidden = true;
+      setMenu(false);
       openTab('nirbhar');
     });
     on('m-restore', 'click', function () {
-      byId('menu-pop').hidden = true;
+      setMenu(false);
       readAutosave(function (raw) {
         if (!raw) { toast('No autosave found'); return; }
         try { loadProject(JSON.parse(raw)); } catch (err) { toast('Autosave is unreadable'); }
       });
     });
     on('m-help', 'click', function () {
-      byId('menu-pop').hidden = true;
+      setMenu(false);
       modal('Quick guide',
         '<div class="guide">' +
         '<h4>1 · Start</h4><p class="hint">Pick Create a design, Edit a photo or Make pixel art on the start screen. Templates give you a finished layout with editable text.</p>' +
@@ -2928,15 +2998,30 @@
     });
 
     // text styling
-    on('text-bold', 'click', function () { S.text.bold = !S.text.bold; this.classList.toggle('on', S.text.bold); });
-    on('text-italic', 'click', function () { S.text.italic = !S.text.italic; this.classList.toggle('on', S.text.italic); });
+    /* Every one of these used to change only the next text object: with a text
+       object selected the button lit up and the artwork did not change. */
+    on('text-bold', 'click', function () {
+      S.text.bold = !S.text.bold; setToggle(this, S.text.bold);
+      if (updateSelectedText()) pushHistory();
+    });
+    on('text-italic', 'click', function () {
+      S.text.italic = !S.text.italic; setToggle(this, S.text.italic);
+      if (updateSelectedText()) pushHistory();
+    });
     on('text-fill', 'click', function () {
       S.text.gradient = !S.text.gradient;
-      this.classList.toggle('on', S.text.gradient);
+      setToggle(this, S.text.gradient);
       byId('grad-row').hidden = !S.text.gradient;
+      if (updateSelectedText()) pushHistory();
     });
-    on('text-reflection', 'click', function () { S.text.reflection = !S.text.reflection; this.classList.toggle('on', S.text.reflection); });
-    on('text-emboss', 'click', function () { S.text.emboss = !S.text.emboss; this.classList.toggle('on', S.text.emboss); });
+    on('text-reflection', 'click', function () {
+      S.text.reflection = !S.text.reflection; setToggle(this, S.text.reflection);
+      if (updateSelectedText()) pushHistory();
+    });
+    on('text-emboss', 'click', function () {
+      S.text.emboss = !S.text.emboss; setToggle(this, S.text.emboss);
+      if (updateSelectedText()) pushHistory();
+    });
     on('text-add', 'click', addText);
     ['text-size', 'text-stroke', 'text-shadow', 'text-curve', 'text-depth', 'text-stroke-color',
      'text-shadow-color', 'text-depth-color', 'text-grad2', 'text-letter-spacing', 'text-line-height'].forEach(function (id) {
@@ -2956,7 +3041,7 @@
      ['outline-width', 'outline-width-val'], ['shadow-dx', 'shadow-dx-val'], ['shadow-dy', 'shadow-dy-val'],
      ['bg-tolerance', 'bg-tolerance-val'], ['td-depth', 'td-depth-val'], ['td-angle', 'td-angle-val'],
      ['td-rotate-y', 'td-rotate-y-val'], ['td-tilt-x', 'td-tilt-x-val'], ['td-extrude', 'td-extrude-val'],
-     ['td-img-angle', 'td-img-angle-val']].forEach(function (pair) {
+     ['td-img-angle', 'td-img-angle-val'], ['px-block', 'px-block-val']].forEach(function (pair) {
       var el = byId(pair[0]);
       if (!el) return;
       el.addEventListener('input', function () { byId(pair[1]).textContent = el.value; });
@@ -3062,7 +3147,7 @@
 
     // 3D
     $$('#mode-3d .seg').forEach(function (b) { b.onclick = function () { set3DMode(b.dataset.mode); }; });
-    on('td-shade', 'click', function () { this.classList.toggle('on'); });
+    on('td-shade', 'click', function () { setToggle(this, !this.classList.contains('on')); });
     on('td-add', 'click', add3DText);
     on('td-apply', 'click', apply3DImage);
     on('td-reset', 'click', function () {
@@ -3355,8 +3440,12 @@
       var tpl = templateById(b.dataset.tpl);
       if (tpl) templateInk(b, tpl);
       b.onclick = function () {
+        /* go through the dialog's own close: removing the overlay directly left
+           its capture-phase Escape listener alive (so the next Escape was
+           swallowed) and never put focus back on the button that opened it */
         var ov = b.closest('.overlay');
-        if (ov) ov.remove();
+        var cancel = ov && ov.querySelector('[data-cancel]');
+        if (cancel) cancel.click(); else if (ov) ov.remove();
         applyTemplate(b.dataset.tpl);
       };
     });
@@ -3622,10 +3711,22 @@
       return;
     }
 
-    if (e.code === 'Space') { S.spaceDown = true; e.preventDefault(); return; }
+    /* Space pans the canvas, but it is also how a keyboard user presses a
+       button: cancelling keydown on a button removed every Space activation
+       in the app (dialogs, toolbar, tab strip). */
+    if (e.code === 'Space') {
+      var onControl = e.target.closest &&
+        e.target.closest('button, a[href], summary, [role="button"], [contenteditable="true"]');
+      if (onControl) return;
+      S.spaceDown = true; e.preventDefault(); return;
+    }
     if (TOOL_KEYS[k]) {
       S.tool = TOOL_KEYS[k];
-      $$('.tool[data-tool]').forEach(function (x) { x.classList.toggle('active', x.dataset.tool === S.tool); });
+      $$('.tool[data-tool]').forEach(function (x) {
+        var on = x.dataset.tool === S.tool;
+        x.classList.toggle('active', on);
+        x.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
       return;
     }
     if (k === 'x') { swapColours(); return; }
@@ -3647,7 +3748,15 @@
         return;
       }
     }
-    if (k === 'escape') { S.sel = null; S.floating = null; render(); return; }
+    if (k === 'escape') {
+      /* a floating move has already erased its pixels from the layer, so
+         dropping it without drawing them back punched a hole in the artwork */
+      if (S.floating) {
+        var fl = activeLayer();
+        if (fl) { fl.ctx.drawImage(S.floating.canvas, S.floating.x, S.floating.y); pushHistory(); }
+      }
+      S.sel = null; S.floating = null; render(); return;
+    }
     if (k === 'delete' || k === 'backspace') { e.preventDefault(); clearSelection(); return; }
   }
 
@@ -3771,7 +3880,17 @@
   if ('serviceWorker' in navigator &&
       (location.protocol === 'https:' || (location.protocol === 'http:' && window.isSecureContext === true))) {
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js').catch(function () { /* offline shell is optional */ });
+      navigator.serviceWorker.register('sw.js').then(function (reg) {
+        /* The worker takes over as soon as it installs (skipWaiting + claim), so
+           an open tab can end up running yesterday's scripts against today's
+           cache. Say so instead of letting that happen silently. */
+        navigator.serviceWorker.addEventListener('controllerchange', function () {
+          if (window.__psSwNoticed) return;
+          window.__psSwNoticed = true;
+          toast('A new version is ready — reload to use it');
+        });
+        if (reg && reg.update) reg.update();
+      }).catch(function () { /* offline shell is optional */ });
     });
   }
 
