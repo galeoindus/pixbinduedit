@@ -2,6 +2,13 @@
 #
 # This file is read by Pages at deploy time and is not served as an asset.
 #
+# Format, because it is easy to get wrong: a rule is a URL pattern on its own
+# line, followed by indented `Name: value` lines. `/*` below is the PATTERN
+# meaning "every path" — it is not the start of a comment. The only comment
+# syntax is `#`, and a `#` line inside a rule block would be read as a header,
+# so all explanation lives up here and the rule block holds nothing but
+# headers. scripts/weekly-audit.mjs enforces that.
+#
 # Everything the editor needs to draw comes from this origin, so the policy is
 # strict by default. There is exactly one exception, and it is opt-in: the beta
 # "AI remove background" tool imports @huggingface/transformers from jsDelivr
@@ -13,13 +20,25 @@
 # worker-src blob: for the worker it spawns. Both are scoped to that feature;
 # no inline script is allowed anywhere on the page.
 #
-# Tested in Chromium against a local server with these exact headers: the editor
-# boots, the twelve fonts load, the toolkit panel and its tool dialogs open, the
-# JSON-LD block is not blocked, and there are zero CSP violations.
+# Cross-Origin-Opener-Policy and Cross-Origin-Resource-Policy are both
+# same-origin. Nothing here opens a popup it keeps a handle on (there is no
+# window.open and no OAuth flow), and nothing on this host is meant to be
+# embedded elsewhere, so both cost nothing and close a cross-window attack path
+# into the canvas.
+#
+# HSTS is deliberately NOT set here. It belongs to the zone's Cloudflare SSL/TLS
+# setting, and declaring it in both places sends the header twice, because Pages
+# joins repeated header values rather than replacing them.
+#
+# Tested in Chromium against a local server serving these exact headers: the
+# editor boots, the twelve fonts load, the toolkit panel and its tool dialogs
+# open, the JSON-LD block is not blocked, and there are zero CSP violations.
 
 /*
   Content-Security-Policy: default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY
-  Permissions-Policy: geolocation=(), microphone=(), camera=(), payment=(), usb=(), interest-cohort=()
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+  Permissions-Policy: geolocation=(), microphone=(), camera=(), payment=(), usb=()

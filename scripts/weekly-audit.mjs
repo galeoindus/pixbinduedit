@@ -220,6 +220,24 @@ if (!existsSync(headersPath)) {
   const headers = readFileSync(headersPath, 'utf8');
   if (!/Content-Security-Policy:/i.test(headers)) problems.push('_headers declares no Content-Security-Policy');
   if (!/X-Content-Type-Options:\s*nosniff/i.test(headers)) problems.push('_headers declares no X-Content-Type-Options');
+  if (!/Cross-Origin-Opener-Policy:\s*same-origin/i.test(headers)) problems.push('_headers declares no Cross-Origin-Opener-Policy');
+  if (!/Cross-Origin-Resource-Policy:\s*same-origin/i.test(headers)) problems.push('_headers declares no Cross-Origin-Resource-Policy');
+  /* A rule block is a URL pattern line followed by indented `Name: value`
+     lines, and Pages reads every indented line as a header. That makes a
+     comment inside the block a header named after the comment text — which is
+     exactly the mistake `/*` invites, since here it is the "every path"
+     pattern and not a comment opener. Check the block line by line. */
+  const blockAt = headers.search(/^\/\*\s*$/m);
+  if (blockAt === -1) {
+    problems.push('_headers has no /* rule block');
+  } else {
+    const blockLines = headers.slice(blockAt).split('\n').slice(1).filter((l) => l.trim() !== '');
+    const malformed = blockLines.filter((l) => !/^\s+[A-Za-z][A-Za-z0-9-]*:\s*\S/.test(l));
+    if (malformed.length) {
+      problems.push(`_headers has a line inside the rule block that is not a header: ${malformed[0].trim().slice(0, 60)}`);
+    }
+    if (!blockLines.length) problems.push('_headers rule block is empty');
+  }
   notes.push('_headers present');
 }
 
