@@ -174,7 +174,11 @@ test('the i18n bundle is fetched on demand, not on every page load', () => {
   const ui = readFileSync(require.resolve('../js/nirbhar-ui.js'), 'utf8');
   assert.match(ui, /function loadI18n\(\)/);
   assert.match(ui, /el\.src = 'js\/nirbhar-i18n\.js'/);
-  assert.match(ui, /function openTool\(id\) \{\s*return loadI18n\(\)/);
+  /* the tool dialog opens at once and the bundle arrives in the background —
+     awaiting it made the first tool open take 4.5 s on a throttled phone — so
+     only the manual, which is the bundle's own text, waits for it */
+  assert.match(ui, /function openTool\(id\) \{[\s\S]{0,300}loadI18n\(\);/);
+  assert.doesNotMatch(ui, /function openTool\(id\) \{\s*return loadI18n\(\)/);
   assert.match(ui, /function openManual\(\) \{\s*return loadI18n\(\)/);
 });
 

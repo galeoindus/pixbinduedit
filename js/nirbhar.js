@@ -590,17 +590,22 @@
       for (var tx = 0; tx < nw; tx++) {
         var cx = (tx + 0.5) * xRatio - 0.5;
         var x0 = Math.ceil(cx - supportX), x1 = Math.floor(cx + supportX);
-        var sum = [0, 0, 0, 0], wsum = 0;
+        /* four scalars, not a fresh four-element array per output pixel: this
+           is the largest single term in every toolkit preview refresh */
+        var s0 = 0, s1 = 0, s2 = 0, s3 = 0, wsum = 0;
         for (var ix = x0; ix <= x1; ix++) {
           var wt = weightFn(kernel, (ix - cx) / sx);
           if (!wt) continue;
           var px = clamp(ix, 0, sw - 1) * 4 + ty * sw * 4;
-          sum[0] += img.data[px] * wt; sum[1] += img.data[px + 1] * wt;
-          sum[2] += img.data[px + 2] * wt; sum[3] += img.data[px + 3] * wt;
+          s0 += img.data[px] * wt; s1 += img.data[px + 1] * wt;
+          s2 += img.data[px + 2] * wt; s3 += img.data[px + 3] * wt;
           wsum += wt;
         }
         var o = (ty * nw + tx) * 4;
-        if (wsum) for (var c = 0; c < 4; c++) tmp[o + c] = sum[c] / wsum;
+        if (wsum) {
+          tmp[o] = s0 / wsum; tmp[o + 1] = s1 / wsum;
+          tmp[o + 2] = s2 / wsum; tmp[o + 3] = s3 / wsum;
+        }
       }
     }
     var out = blank(nw, nh);

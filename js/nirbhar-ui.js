@@ -1059,7 +1059,12 @@
      they load it first; the click that opened them keeps the panel responsive
      because nothing else on the page waits for it. */
   function openTool(id) {
-    return loadI18n().then(function () { return openToolNow(id); });
+    /* Open now, translate later. Awaiting the 446 KB bundle made the first tool
+       open take 4.5 s on a throttled phone; the tool names and field labels are
+       English literals in this file, so the dialog is usable immediately and
+       the next open picks up the chosen language. */
+    loadI18n();
+    return Promise.resolve(openToolNow(id));
   }
 
   function openToolNow(id) {

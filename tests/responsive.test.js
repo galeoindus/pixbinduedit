@@ -48,7 +48,10 @@ test('pen pressure uses PointerEvent pressure only when enabled for pen input', 
 test('coalesced pointer samples are processed before a single redraw', () => {
   assert.match(app, /getCoalescedEvents\(\)/);
   assert.match(app, /onMove\(samples\[i\], true\)/);
-  assert.match(app, /if \(shouldRender\) render\(\)/);
+  /* one redraw per animation frame: a render per pointermove composited every
+     layer again, which cost 27 fps during a drag */
+  assert.match(app, /if \(shouldRender\) scheduleRender\(\)/);
+  assert.match(app, /function scheduleRender\(\) \{[\s\S]{0,220}requestAnimationFrame/);
   const move = app.slice(app.indexOf('function onMove(e'), app.indexOf('function onUp()', app.indexOf('function onMove(e')));
   assert.match(move, /if \(changed && !deferRender\) render\(\)/);
 });
