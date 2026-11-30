@@ -109,7 +109,7 @@ h4:first-child { margin-top: 0; }
   position: relative;
   z-index: 40;
 }
-.brand { font-weight: 700; font-size: 15px; letter-spacing: 0.2px; white-space: nowrap; }
+.brand { font-weight: 700; font-size: 15px; letter-spacing: 0.2px; white-space: nowrap; margin: 0; }
 /* At 390 the top bar cannot hold the wordmark, the save status and four 44px
    buttons: it measured 413 in a 390 box and the file menu hung 32px off the
    screen. The wordmark is the only thing here that can give way, so it shrinks
@@ -334,7 +334,11 @@ h4:first-child { margin-top: 0; }
   border-top: 1px solid var(--line);
   background: var(--panel);
 }
-.status-hint { margin-left: auto; color: #59627a; }
+/* #59627a measured 2.90:1 against the status bar's panel background — below
+   the 4.5:1 WCAG AA floor for 11px text, and the hint is instruction, not
+   decoration. #8792a8 measures 5.63:1 on --panel and 5.16:1 on --raise, so it
+   still reads as secondary to --muted (#97a1b4) without becoming unreadable. */
+.status-hint { margin-left: auto; color: #8792a8; }
 
 /* -------------------------------------------------------------------- side */
 

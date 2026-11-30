@@ -196,3 +196,47 @@ test('the manifest gives maskable icons their own files', () => {
       icon.src + ' is missing');
   }
 });
+
+/* ------------------------------------------------------- headings and contrast
+ *
+ * Both of these were measured with axe-core in Chromium against the running
+ * editor, not guessed. The start screen has its own <h1>, but it is a dialog
+ * that is hidden once a document opens: after that the workspace had no
+ * top-level heading at all and axe reported `page-has-heading-one` on every
+ * screen. The status bar's hint sat at 2.90:1, under the 4.5:1 AA floor.
+ */
+
+test('the workspace keeps a top-level heading of its own', () => {
+  /* the wordmark is the workspace's <h1>; as a <div> the app had none */
+  assert.match(html, /<h1 class="brand">pix<span>bindu<\/span>edit<\/h1>/);
+  /* and the default h1 margin must be reset, or the fixed top bar grows */
+  const css = readFileSync(require.resolve('../css/style.css'), 'utf8');
+  assert.match(css, /\.brand\s*\{[^}]*margin:\s*0/);
+});
+
+test('the status-bar hint meets the AA contrast floor', () => {
+  const css = readFileSync(require.resolve('../css/style.css'), 'utf8');
+  const colour = (css.match(/\.status-hint\s*\{[^}]*color:\s*(#[0-9a-f]{6})/i) || [])[1];
+  assert.ok(colour, '.status-hint still sets its colour');
+  const panel = (css.match(/--panel:\s*(#[0-9a-f]{6})/i) || [])[1];
+  const raise = (css.match(/--raise:\s*(#[0-9a-f]{6})/i) || [])[1];
+
+  const channel = (v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  const luminance = (hex) => {
+    const h = hex.replace('#', '');
+    const [r, g, b] = [0, 2, 4].map((i) => channel(parseInt(h.slice(i, i + 2), 16)));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const ratio = (a, b) => {
+    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+
+  for (const background of [panel, raise]) {
+    assert.ok(ratio(colour, background) >= 4.5,
+      `${colour} on ${background} is ${ratio(colour, background).toFixed(2)}:1, under 4.5:1`);
+  }
+});
