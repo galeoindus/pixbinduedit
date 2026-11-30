@@ -707,3 +707,26 @@ test('tileStamp still tiles correctly now that it composites in place', () => {
   assert.ok(marks.length > 0, 'the watermark was stamped');
   assert.ok(px(out, 0, 0)[0] > 200, 'the base is not the stamp colour everywhere');
 });
+
+test('cutout keeps a subject that reaches the frame edge', () => {
+  /* The whole border ring used to seed the flood, so a subject touching the
+     edge had a 1px bite taken out of it even though it matched nothing. */
+  const sheet = img(20, 20, (x, y) => (x < 6 && y > 6 && y < 14 ? [220, 30, 40] : [250, 250, 250]));
+  const out = N.cutout(sheet, { mode: 'corners', tolerance: 26, feather: 0 });
+  assert.equal(px(out.img, 0, 10)[3], 255, 'the subject pixel on the edge survives');
+  assert.equal(px(out.img, 19, 19)[3], 0, 'the background is still removed');
+});
+
+test('cutout is not poisoned by a subject that owns two corners', () => {
+  const sheet = img(20, 20, (x) => (x < 8 ? [220, 30, 40] : [250, 250, 250]));
+  const out = N.cutout(sheet, { mode: 'corners', tolerance: 26, feather: 0 });
+  assert.ok(out.removed > 0.3, 'most of the right-hand background is removed, got ' + out.removed.toFixed(2));
+  assert.equal(px(out.img, 2, 10)[3], 255, 'the subject on the left is kept');
+});
+
+test('the pixelate note reports the picture it produced, not the block grid', () => {
+  const sheet = img(40, 30, () => [120, 90, 60]);
+  const out = N.pixelate(sheet, { block: 8, colors: 4 });
+  assert.equal(out.img.width, 40);
+  assert.ok(out.note.startsWith('40×30 px'), 'the note names the output size, got ' + out.note);
+});

@@ -168,19 +168,45 @@
       var patch = Math.max(1, Math.round(Math.min(w, h) * 0.02));
       var sr = 0, sg = 0, sb = 0, cnt = 0;
       var corners = [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]];
-      corners.forEach(function (c) {
+      /* Average each corner on its own first, then drop the ones that disagree
+         with the median: a subject that touches two corners used to drag the
+         key colour far enough that almost nothing was removed. */
+      var means = corners.map(function (c) {
+        var ar = 0, ag = 0, ab = 0, ac = 0;
         for (var y = 0; y < patch; y++) {
           for (var x = 0; x < patch; x++) {
             var px = clamp(c[0] + (c[0] ? -x : x), 0, w - 1);
             var py = clamp(c[1] + (c[1] ? -y : y), 0, h - 1);
             var j = (py * w + px) * 4;
-            sr += d[j]; sg += d[j + 1]; sb += d[j + 2]; cnt++;
+            ar += d[j]; ag += d[j + 1]; ab += d[j + 2]; ac++;
           }
         }
+        return ac ? [ar / ac, ag / ac, ab / ac] : null;
+      }).filter(Boolean);
+      var med = [0, 1, 2].map(function (ch) {
+        var v = means.map(function (m) { return m[ch]; }).sort(function (a, b) { return a - b; });
+        return (v[Math.floor((v.length - 1) / 2)] + v[Math.ceil((v.length - 1) / 2)]) / 2;
+      });
+      means.forEach(function (m) {
+        var dr = m[0] - med[0], dg = m[1] - med[1], db = m[2] - med[2];
+        if (dr * dr * 0.3 + dg * dg * 0.59 + db * db * 0.11 > Math.max(thr, 900)) return;
+        sr += m[0]; sg += m[1]; sb += m[2]; cnt++;
       });
       if (cnt) { key = [sr / cnt, sg / cnt, sb / cnt]; }
-      for (var x2 = 0; x2 < w; x2++) { push(x2); push((h - 1) * w + x2); }
-      for (var y2 = 0; y2 < h; y2++) { push(y2 * w); push(y2 * w + w - 1); }
+      /* Only border pixels that actually match the key seed the flood. Pushing
+         the whole ring erased a subject that reached the frame edge, taking a
+         1px bite out of it. */
+      for (var x2 = 0; x2 < w; x2++) {
+        if (dist2(x2, key[0], key[1], key[2]) <= thr) push(x2);
+        var bi = (h - 1) * w + x2;
+        if (dist2(bi, key[0], key[1], key[2]) <= thr) push(bi);
+      }
+      for (var y2 = 0; y2 < h; y2++) {
+        var li = y2 * w;
+        if (dist2(li, key[0], key[1], key[2]) <= thr) push(li);
+        var ri = y2 * w + w - 1;
+        if (dist2(ri, key[0], key[1], key[2]) <= thr) push(ri);
+      }
     }
 
     /* flood fill: a pixel joins the background when it is close to the key
@@ -1917,13 +1943,16 @@
     }
 
     if (o.outline) {
-      out = addOutline(out, o.outlineColor || '#12141a', Math.max(1, Math.round(o.outlineWidth || 1)));
+      /* outlineWidth counts art pixels: one block is `block` output pixels */
+      out = addOutline(out, o.outlineColor || '#12141a',
+        Math.max(1, Math.round(o.outlineWidth || 1)) * block);
     }
     return {
       img: out,
       palette: pal.map(function (c) { return rgbToHex(c[0], c[1], c[2]); }),
       grid: w + '×' + h,
-      note: w + '×' + h + ' pixels · ' + pal.length + ' colours · block ' + block + 'px'
+      note: outW + '×' + outH + ' px · ' + w + '×' + h + ' blocks · ' + pal.length +
+        ' colours · block ' + block + 'px'
     };
   }
 

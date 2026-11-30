@@ -361,7 +361,7 @@
       source: 'design', newDoc: true,
       fields: [
         { k: 'factor', t: 'select', def: '2', label: 'Scale', opts: [['2', '2×'], ['3', '3×'], ['4', '4×'], ['8', '8×']] },
-        { k: 'kernel', t: 'select', def: 'lanczos3', label: 'Kernel', opts: [['lanczos3', 'Lanczos — photos'], ['bicubic', 'Bicubic — smooth'], ['epx', 'EPX — pixel art edges'], ['nearest', 'Nearest — hard pixels']] },
+        { k: 'kernel', t: 'select', def: 'lanczos3', label: 'Kernel', opts: [['lanczos3', 'Lanczos — photos'], ['bicubic', 'Bicubic — smooth'], ['bilinear', 'Bilinear — fast'], ['epx', 'EPX — pixel art edges'], ['eagle', 'Eagle — soft pixel art'], ['nearest', 'Nearest — hard pixels']] },
         { k: 'sharpen', t: 'range', def: 25, min: 0, max: 150, step: 5, label: 'Sharpen after' }
       ],
       workerArgs: function (v) {
@@ -379,7 +379,7 @@
       fields: [
         { k: 'style', t: 'select', def: 'halftone', label: 'Treatment', opts: [['halftone', 'Halftone dots'], ['duotone', 'Duotone'], ['gradmap', 'Gradient map'], ['sketch', 'Pencil sketch'], ['cvd', 'Colour-blindness check']] },
         { k: 'cell', t: 'range', def: 6, min: 2, max: 24, step: 1, label: 'Dot size' },
-        { k: 'angle', t: 'range', def: 45, min: 0, max: 90, step: 5, label: 'Screen angle' },
+        { k: 'angle', t: 'range', def: 45, min: 0, max: 85, step: 5, label: 'Screen angle' },
         { k: 'ink', t: 'color', def: '#111111', label: 'Ink' },
         { k: 'paper', t: 'color', def: '#ffffff', label: 'Paper' },
         { k: 'cvd', t: 'select', def: 'deuteranopia', label: 'Vision type', opts: [['deuteranopia', 'Deuteranopia'], ['protanopia', 'Protanopia'], ['tritanopia', 'Tritanopia'], ['achromatopsia', 'No colour']] }
@@ -426,7 +426,7 @@
       id: 'paper', icon: '▤', name: 'Nirbhar Paper', tag: 'PDF maker',
       source: 'design', kind: 'file',
       fields: [
-        { k: 'pageSize', t: 'select', def: 'a4', label: 'Page', opts: [['a4', 'A4'], ['a5', 'A5'], ['a3', 'A3'], ['letter', 'Letter'], ['legal', 'Legal'], ['square', 'Square']] },
+        { k: 'pageSize', t: 'select', def: 'a4', label: 'Page', opts: [['a4', 'A4'], ['a5', 'A5'], ['a3', 'A3'], ['letter', 'Letter'], ['legal', 'Legal'], ['square', 'Square'], ['story', 'Story / portrait']] },
         { k: 'landscape', t: 'check', def: false, label: 'Landscape' },
         { k: 'fit', t: 'select', def: 'fit', label: 'Image fit', opts: [['fit', 'Fit — whole design'], ['fill', 'Fill — crop edges']] },
         { k: 'margin', t: 'range', def: 24, min: 0, max: 120, step: 2, label: 'Margin (pt)' },
@@ -476,7 +476,9 @@
         if (v.mode === 'sprite') {
           var layers = (app().state.layers || []).filter(function (l) { return l.visible; });
           var tiles = layers.map(function (l) {
-            var data = l.ctx.getImageData(0, 0, img.width, img.height);
+            /* img is the preview thumbnail; the layer canvas is full size, so
+               reading img.width x img.height took the top-left corner of it */
+            var data = l.ctx.getImageData(0, 0, l.canvas.width, l.canvas.height);
             return data;
           });
           if (!tiles.length) tiles = [img];
@@ -546,7 +548,7 @@
         { k: 'prompt', t: 'text', def: 'sunset over a Goan beach', label: 'Describe the picture' },
         { k: 'style', t: 'select', def: 'mesh', label: 'Style', opts: [['mesh', 'Colour mesh'], ['waves', 'Waves'], ['geo', 'Bauhaus shapes'], ['rings', 'Rings'], ['grain', 'Grain gradient']] },
         { k: 'seed', t: 'range', def: 7, min: 0, max: 200, step: 1, label: 'Variation' },
-        { k: 'posterize', t: 'range', def: 0, min: 0, max: 12, step: 1, label: 'Posterize (0 = off)' },
+        { k: 'posterize', t: 'range', def: 0, min: 0, max: 12, step: 2, label: 'Posterize (0 = off, 2 or more steps)' },
         { k: 'size', t: 'select', def: 'same', label: 'Size', opts: [['same', 'Same as document'], ['1024', '1024 × 1024'], ['1080x1080', '1080 × 1080'], ['1920x1080', '1920 × 1080']] }
       ],
       run: function (img, v) {
@@ -629,10 +631,15 @@
         { k: 'opacity', t: 'range', def: 22, min: 4, max: 100, step: 2, label: 'Opacity %' },
         { k: 'color', t: 'color', def: '#ffffff', label: 'Colour' }
       ],
-      run: function (img, v) {
-        var stamp = textStamp(v.text, { size: v.size, color: v.color });
+      run: function (img, v, scale) {
+        /* Every measurement here is in image pixels, so the preview (a ~460px
+           thumbnail) has to scale them or the watermark it shows is 3-4x the
+           size and spacing the export will use. */
+        var k = scale || 1;
+        var stamp = textStamp(v.text, { size: Math.max(8, Math.round(v.size * k)), color: v.color });
         var out = N.tileStamp(img, stamp, {
-          gapX: v.gapX, gapY: v.gapY, angle: v.angle, opacity: v.opacity / 100
+          gapX: Math.max(8, Math.round(v.gapX * k)), gapY: Math.max(8, Math.round(v.gapY * k)),
+          angle: v.angle, opacity: v.opacity / 100
         });
         return { img: out, note: 'Watermark tiled across ' + img.width + '×' + img.height };
       }
@@ -780,7 +787,8 @@
         { k: 'count', t: 'range', def: 0, min: 0, max: 64, step: 1, label: 'Stop after N frames (0 = all)' }
       ],
       run: function (img, v, scale) {
-        var s = N.sliceSheet(img, { cols: v.cols, rows: v.rows, inset: v.inset, count: v.count || 0 });
+        var s = N.sliceSheet(img, { cols: v.cols, rows: v.rows,
+          inset: Math.max(0, Math.round(v.inset * (scale || 1))), count: v.count || 0 });
         if (!s.frames.length) return Promise.reject(new Error(s.note));
         if (scale && scale < 1) return { img: s.frames[0], note: s.note + ' · ' + T('ui.previewFirst', 'preview of the first') };
         return Promise.all(s.frames.map(function (f, i) {
@@ -798,7 +806,7 @@
       }
     },
     {
-      id: 'frame', icon: '▣', name: 'Nirbhar Frame', tag: 'Border & matte',
+      id: 'frame', icon: '❏', name: 'Nirbhar Frame', tag: 'Border & matte',
       source: 'design', newDoc: true,
       fields: [
         { k: 'place', t: 'select', def: 'outside', label: 'Where the frame goes',
@@ -823,12 +831,18 @@
         /* "Inside the picture" frames the selection when there is one, and an
            8% margin when there is not, so the tool always shows a result. */
         if (v.place === 'inset') {
+          /* the band is the gap between the picture edge and the inset
+             rectangle, so the width slider shrinks the rectangle instead of
+             being ignored */
+          var band = Math.max(0, Math.round(v.width * k));
           var sel = selectionRect(k);
-          opts.width = 0;
-          opts.inset = sel || {
+          var base = sel || {
             x: Math.round(img.width * 0.08), y: Math.round(img.height * 0.08),
             w: Math.round(img.width * 0.84), h: Math.round(img.height * 0.84)
           };
+          if (!sel) { base.x = band; base.y = band; base.w = img.width - band * 2; base.h = img.height - band * 2; }
+          opts.width = 0;
+          opts.inset = base.w > 2 && base.h > 2 ? base : null;
         }
         return N.frameImage(img, opts);
       }
@@ -845,7 +859,8 @@
       ],
       run: function (img, v, scale) {
         var opts = {
-          amount: v.amount, size: v.size, vignette: v.vignette, seed: v.seed
+          amount: v.amount, size: Math.max(1, Math.round(v.size * (scale || 1))),
+          vignette: v.vignette, seed: v.seed
         };
         /* the selection limits the grain instead of the whole canvas */
         if (v.onlySel) {
@@ -1061,7 +1076,7 @@
     overlay.className = 'overlay nb-overlay';
     var titleId = 'nb-title-' + (++nbDialogSeq);
     overlay.innerHTML =
-      '<div class="modal nb-modal" role="dialog" aria-modal="true" aria-labelledby="' + titleId + '">' +
+      '<div class="modal nb-modal" role="dialog" aria-modal="true" aria-labelledby="' + titleId + '" lang="' + escHtml(lang) + '">' +
       '<h3 id="' + titleId + '"><i class="nb-ico">' + tool.icon + '</i> ' + tool.name +
       ' <small class="nb-tag">' + toolText(tool.id, 'tag', tool.tag) + '</small></h3>' +
       '<div class="content nb-body">' +
@@ -1069,7 +1084,7 @@
       '<p class="nb-note" id="nb-note">' + toolText(tool.id, 'desc', '') + '</p></div>' +
       '<div class="nb-controls">' +
       '<div class="nb-source" id="nb-source-row">' +
-      '<span class="nb-label">' + T('ui.source', 'Source') + '</span>' +
+      '<label class="nb-label" for="nb-source">' + T('ui.source', 'Source') + '</label>' +
       '<select id="nb-source"><option value="design">' + T('ui.design', 'Whole design') + '</option>' +
       '<option value="layer">' + T('ui.layer', 'Active layer') + '</option></select>' +
       '</div>' +
