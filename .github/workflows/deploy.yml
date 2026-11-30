@@ -9,22 +9,28 @@
 #   CLOUDFLARE_API_TOKEN   a token with the "Cloudflare Pages: Edit" permission
 #   CLOUDFLARE_ACCOUNT_ID  the account id on the Workers & Pages page
 #
-# Without them this workflow SKIPS the publishing job instead of failing it.
-# That is deliberate: a push that cannot be published is not a broken build, and
-# failing every push turned into an inbox full of red runs that said nothing
-# about the code. The skip is visible in the run list as "skipped", and the
-# preflight job writes why into the run summary.
+# This workflow does NOT run on push, on purpose.
 #
-# The editor is published in the meantime through the Cloudflare integration
-# (or `npx wrangler pages deploy .`), and starts publishing from here on the
-# first push after the two secrets exist.
+# It used to. Without the two secrets it either skipped silently (and reported
+# success while publishing nothing, which is how the live site fell two weeks
+# behind) or, once that was fixed, failed on every single push — an inbox full
+# of red runs that said nothing about the code. Neither is a useful signal, so
+# the trigger is gone: a push no longer claims to publish anything, and nothing
+# can go red for a credential that is not there.
+#
+# Publishing today happens through the Cloudflare integration, or by running
+# this workflow by hand from the Actions tab. To make every push publish again,
+# add the two secrets below and uncomment the `push:` trigger.
+#
+#   CLOUDFLARE_API_TOKEN   a token with the "Cloudflare Pages: Edit" permission
+#   CLOUDFLARE_ACCOUNT_ID  the account id on the Workers & Pages page
 
 name: deploy
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
+  # push:
+  #   branches: [main]
 
 permissions:
   contents: read
