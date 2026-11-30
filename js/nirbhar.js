@@ -136,8 +136,11 @@
     var alpha = new Uint8Array(n);
     for (var i = 0; i < n; i++) alpha[i] = d[i * 4 + 3];
 
-    /* The maximum RGB distance is sqrt(3)*255 ≈ 441; map 0..100 onto it. */
-    var thr = Math.pow((tolerance / 100) * 441, 2);
+    /* dist2() below is the weighted metric (0.3/0.59/0.11), whose largest
+       possible value is 255, not the 441 of an unweighted RGB distance. Mapping
+       0..100 onto 441 made every threshold 1.7x too wide: past about 58 the
+       whole picture matched and the subject was erased. */
+    var thr = Math.pow((tolerance / 100) * 255, 2);
     var key = hexToRgb(opts.color || '#ffffff');
     var visited = new Uint8Array(n);
     var queue = new Int32Array(n);
@@ -338,7 +341,10 @@
       for (var v = 0; v < 256; v++) { acc += hists[c][v]; if (acc > cut) { l = v; break; } }
       acc = 0;
       for (var v2 = 255; v2 >= 0; v2--) { acc += hists[c][v2]; if (acc > cut) { h2 = v2; break; } }
-      lo.push(l); hi.push(h2 > l ? h2 : l + 1);
+      /* A channel that is one flat value has nothing to stretch. Pushing
+         l+1 as the high end mapped every such pixel to 0, so "Automatic" turned
+         a red-on-white logo black-on-cyan. Leave a flat channel alone. */
+      if (h2 > l) { lo.push(l); hi.push(h2); } else { lo.push(0); hi.push(255); }
     }
     for (var p = 0; p < n; p++) {
       var q = p * 4;
@@ -546,17 +552,21 @@
       }
       return outN;
     }
-    var support = kernel === 'bicubic' ? 2 : kernel === 'bilinear' ? 1 : 3;
+    var baseSupport = kernel === 'bicubic' ? 2 : kernel === 'bilinear' ? 1 : 3;
     var tmp = new Float32Array(nw * sh * 4);
     var xRatio = sw / nw, yRatio = sh / nh;
+    /* When the image shrinks, the filter has to be stretched by the same ratio
+       or it samples single pixels and aliases fine detail into moire. */
+    var sx = Math.max(1, xRatio), sy = Math.max(1, yRatio);
+    var supportX = baseSupport * sx, supportY = baseSupport * sy;
 
     for (var ty = 0; ty < sh; ty++) {
       for (var tx = 0; tx < nw; tx++) {
         var cx = (tx + 0.5) * xRatio - 0.5;
-        var x0 = Math.ceil(cx - support), x1 = Math.floor(cx + support);
+        var x0 = Math.ceil(cx - supportX), x1 = Math.floor(cx + supportX);
         var sum = [0, 0, 0, 0], wsum = 0;
         for (var ix = x0; ix <= x1; ix++) {
-          var wt = weightFn(kernel, (ix - cx) / 1);
+          var wt = weightFn(kernel, (ix - cx) / sx);
           if (!wt) continue;
           var px = clamp(ix, 0, sw - 1) * 4 + ty * sw * 4;
           sum[0] += img.data[px] * wt; sum[1] += img.data[px + 1] * wt;
@@ -570,11 +580,11 @@
     var out = blank(nw, nh);
     for (var oy = 0; oy < nh; oy++) {
       var cy = (oy + 0.5) * yRatio - 0.5;
-      var yy0 = Math.ceil(cy - support), yy1 = Math.floor(cy + support);
+      var yy0 = Math.ceil(cy - supportY), yy1 = Math.floor(cy + supportY);
       for (var ox = 0; ox < nw; ox++) {
         var sum2 = [0, 0, 0, 0], wsum2 = 0;
         for (var iy = yy0; iy <= yy1; iy++) {
-          var wt2 = weightFn(kernel, iy - cy);
+          var wt2 = weightFn(kernel, (iy - cy) / sy);
           if (!wt2) continue;
           var py = (clamp(iy, 0, sh - 1) * nw + ox) * 4;
           sum2[0] += tmp[py] * wt2; sum2[1] += tmp[py + 1] * wt2;
@@ -1163,6 +1173,9 @@
           o[j] = lerp(o[j], sc[0], a);
           o[j + 1] = lerp(o[j + 1], sc[1], a);
           o[j + 2] = lerp(o[j + 2], sc[2], a);
+          /* without this the shadow was invisible in "keep it transparent"
+             mode, where nothing has filled the alpha channel */
+          o[j + 3] = Math.max(o[j + 3], Math.round(a * 255));
         }
       }
     }
@@ -1629,11 +1642,16 @@
     var w = img.width, h = img.height;
     var ow = w, oh = h;
     if (opts.expand) {
-      ow = Math.ceil(Math.abs(w * ca) + Math.abs(h * sa));
-      oh = Math.ceil(Math.abs(w * sa) + Math.abs(h * ca));
+      /* an exact right angle leaves a 2.4e-16 residue in the sum, and ceil
+         turned that into one extra transparent row or column */
+      ow = Math.ceil(Math.abs(w * ca) + Math.abs(h * sa) - 1e-9);
+      oh = Math.ceil(Math.abs(w * sa) + Math.abs(h * ca) - 1e-9);
     }
     var out = blank(ow, oh);
-    var cx = w / 2, cy = h / 2, ncx = ow / 2, ncy = oh / 2;
+    /* centre of the pixel grid, not of the coordinate space: with w/2 the
+       inverse map landed on w for the last column and the bounds test threw
+       that sample away, so a 180 turn lost a row and a column */
+    var cx = (w - 1) / 2, cy = (h - 1) / 2, ncx = (ow - 1) / 2, ncy = (oh - 1) / 2;
     var tmp = [0, 0, 0, 0];
     for (var y = 0; y < oh; y++) {
       for (var x = 0; x < ow; x++) {
@@ -1641,7 +1659,8 @@
         var sx = dx * ca + dy * sa + cx;
         var sy = -dx * sa + dy * ca + cy;
         var oi = (y * ow + x) * 4;
-        if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
+        /* the sample lands on pixel centres, so the last valid centre is w-0.5 */
+        if (sx < -0.5 || sy < -0.5 || sx > w - 0.5 || sy > h - 0.5) continue;
         sample(img, sx, sy, tmp);
         out.data[oi] = tmp[0]; out.data[oi + 1] = tmp[1];
         out.data[oi + 2] = tmp[2]; out.data[oi + 3] = tmp[3];
@@ -1654,7 +1673,9 @@
     opts = opts || {};
     var x0 = Math.round(opts.x || 0), y0 = Math.round(opts.y || 0);
     var alpha = clamp(opts.opacity == null ? 1 : opts.opacity, 0, 1);
-    var out = clone(base);
+    /* `inPlace` skips the copy: tiling a watermark used to clone the whole
+       frame once per stamp, which made Seal quadratic in the tile count */
+    var out = opts.inPlace ? base : clone(base);
     for (var y = 0; y < top.height; y++) {
       var by = y + y0;
       if (by < 0 || by >= base.height) continue;
@@ -1685,7 +1706,7 @@
       var row = Math.round(offY / gapY);
       var offsetX = (row % 2) ? Math.round(gapX / 2) : 0;
       for (var x = -rot.width; x < base.width + rot.width; x += gapX) {
-        out = overlay(out, rot, { x: x + offsetX, y: y, opacity: opacity });
+        overlay(out, rot, { x: x + offsetX, y: y, opacity: opacity, inPlace: true });
       }
       offY += gapY;
     }
@@ -2142,7 +2163,11 @@
 
     var minCodeSize = Math.max(2, Math.ceil(Math.log2(tableSize)));
     frames.forEach(function (f) {
-      var idx = mapToPalette(f, pal, false, 0);
+      /* pal[0] is reserved for transparency, so map against the colours above
+         it and shift the result up: a black area used to map to index 0 and
+         came out as a transparent hole */
+      var idx = mapToPalette(f, transparent ? pal.slice(1) : pal, false, 0);
+      if (transparent) for (var q = 0; q < idx.length; q++) idx[q] += 1;
       if (transparent) {
         for (var p = 0; p < idx.length; p++) {
           if (f.data[p * 4 + 3] < 128) idx[p] = 0;

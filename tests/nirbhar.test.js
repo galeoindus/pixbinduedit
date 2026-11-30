@@ -632,3 +632,78 @@ test('pixelate never returns a larger image than it was given', () => {
   const big = N.pixelate(odd, { block: 8, colors: 4 });
   assert.ok(big.img.width <= 100 && big.img.height <= 100, 'rounding must not overshoot');
 });
+
+/* ---------------------------------------------------------- engine regressions
+ * Each of these pins a defect that shipped: the probe that found it is the
+ * assertion here, so the same mistake cannot come back quietly.
+ */
+
+test('autoLevels leaves a flat channel alone instead of mapping it to zero', () => {
+  /* A red square on white has R = 255 everywhere. Stretching that flat channel
+     from [255, 256] mapped every red pixel to 0, so "Automatic" turned the
+     logo black-on-cyan. */
+  const sheet = img(20, 20, (x, y) => (x > 8 && x < 12 && y > 8 && y < 12 ? [255, 0, 0] : [255, 255, 255]));
+  const out = N.autoLevels(sheet, 0.4);
+  assert.deepEqual(px(out, 10, 10).slice(0, 3), [255, 0, 0], 'the subject keeps its red');
+  assert.deepEqual(px(out, 0, 0).slice(0, 3), [255, 255, 255], 'the background stays white');
+});
+
+test('rotate keeps every pixel of a 180 turn, including the corners', () => {
+  const m = img(4, 4, (x, y) => (x === 0 && y === 0 ? [255, 0, 0] : [10, 20, 30]));
+  const r = N.rotate(m, 180, {});
+  assert.deepEqual(px(r, 3, 3).slice(0, 3), [255, 0, 0], 'the corner marker lands in the far corner');
+  for (let y = 0; y < 4; y++) {
+    for (let x = 0; x < 4; x++) assert.equal(px(r, x, y)[3], 255, 'no transparent row or column at ' + x + ',' + y);
+  }
+});
+
+test('rotate expand does not round an exact right angle up by one pixel', () => {
+  const r = N.rotate(img(4, 2, () => [1, 2, 3]), 90, { expand: true });
+  assert.equal(r.width, 2, 'a 4x2 rotated by 90 is 2x4, not 3x4');
+  assert.equal(r.height, 4);
+});
+
+test('cutout tolerance is a fraction of the metric it is compared with', () => {
+  /* The threshold used to be mapped onto 441 (an unweighted RGB distance) while
+     the comparison used the weighted metric, whose maximum is 255: past about
+     58 of 100 the subject was erased. */
+  const sheet = img(20, 20, (x, y) => (x > 8 && x < 12 && y > 8 && y < 12 ? [220, 30, 40] : [250, 250, 250]));
+  for (const t of [10, 26, 40]) {
+    const out = N.cutout(sheet, { mode: 'corners', tolerance: t, feather: 0 });
+    assert.equal(px(out.img, 10, 10)[3], 255, 'the subject survives tolerance ' + t);
+    assert.ok(out.removed > 0.5, 'the background is still removed at ' + t);
+  }
+});
+
+test('backdrop paints its shadow even when the background is left transparent', () => {
+  const sheet = img(20, 20, (x, y) => (x > 5 && x < 15 && y > 5 && y < 15 ? [200, 50, 50, 255] : [0, 0, 0, 0]));
+  const plain = N.backdrop(sheet, { mode: 'none' });
+  const shadowed = N.backdrop(sheet, { mode: 'none', shadow: { blur: 4, dy: 5, opacity: 0.6 } });
+  let differs = false;
+  for (let i = 0; i < plain.data.length; i += 4) {
+    if (plain.data[i + 3] !== shadowed.data[i + 3]) { differs = true; break; }
+  }
+  assert.ok(differs, 'the shadow has to add alpha, or "keep it transparent" hides it');
+});
+
+test('downscaling averages instead of point-sampling', () => {
+  /* One-pixel stripes reduced by 10: an area-correct filter returns the mean,
+     a point sample returns pure black or pure white and aliases. */
+  const stripes = img(90, 90, (x) => (x % 2 ? [255, 255, 255] : [0, 0, 0]));
+  const small = N.resize(stripes, 9, 9, 'lanczos3');
+  for (let x = 0; x < 9; x++) {
+    const v = px(small, x, 4)[0];
+    assert.ok(v > 90 && v < 165, 'column ' + x + ' should be mid-grey, got ' + v);
+  }
+});
+
+test('tileStamp still tiles correctly now that it composites in place', () => {
+  const base = img(60, 60, () => [255, 255, 255, 255]);
+  const stamp = img(10, 10, () => [0, 0, 0, 255]);
+  const out = N.tileStamp(base, stamp, { gapX: 20, gapY: 20, angle: 0, opacity: 0.5 });
+  assert.equal(out.width, 60, 'the frame keeps its size');
+  const marks = [];
+  for (let i = 0; i < out.data.length; i += 4) if (out.data[i] < 200) marks.push(i);
+  assert.ok(marks.length > 0, 'the watermark was stamped');
+  assert.ok(px(out, 0, 0)[0] > 200, 'the base is not the stamp colour everywhere');
+});

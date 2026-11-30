@@ -249,8 +249,22 @@
   function blur(img, radius) {
     var r = Math.max(1, radius | 0);
     var w = img.width, h = img.height;
+    var d = img.data, n = w * h;
+    /* Colour is averaged premultiplied by alpha and divided back afterwards.
+       Averaging straight colour let fully transparent pixels (whose colour is
+       black) pull the edge towards black, so a cut-out sprite grew a dark
+       fringe instead of a soft edge. */
+    for (var i = 0; i < n; i++) {
+      var j = i * 4, a = d[j + 3] / 255;
+      d[j] = d[j] * a; d[j + 1] = d[j + 1] * a; d[j + 2] = d[j + 2] * a;
+    }
     img.data.set(boxBlurPass(img.data, w, h, r, true));
     img.data.set(boxBlurPass(img.data, w, h, r, false));
+    for (var k = 0; k < n; k++) {
+      var m = k * 4, al = d[m + 3] / 255;
+      if (al > 0.004) { d[m] = d[m] / al; d[m + 1] = d[m + 1] / al; d[m + 2] = d[m + 2] / al; }
+      else { d[m] = 0; d[m + 1] = 0; d[m + 2] = 0; }
+    }
     return img;
   }
 
@@ -315,17 +329,22 @@
 
   function quantize(img, paletteHexes) {
     var pal = paletteToRgb(paletteHexes), d = img.data;
+    /* No palette means no decision to make: return the image rather than
+       throwing on pal[0], the way gradientMap returns the image with no stops. */
+    if (!pal.length) return img;
     for (var i = 0; i < d.length; i += 4) {
       if (d[i + 3] < 8) { d[i + 3] = 0; continue; }
       var c = nearestColor(d[i], d[i + 1], d[i + 2], pal);
       d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2];
-      d[i + 3] = 255;
+      /* the alpha stays what the artist painted: forcing 255 here turned soft
+         edges into a hard opaque fringe */
     }
     return img;
   }
 
   function ditherFloydSteinberg(img, paletteHexes) {
     var pal = paletteToRgb(paletteHexes), w = img.width, h = img.height, d = img.data;
+    if (!pal.length) return img;
     var buf = new Float32Array(w * h * 3);
     for (var i = 0, j = 0; i < d.length; i += 4, j += 3) {
       buf[j] = d[i]; buf[j + 1] = d[i + 1]; buf[j + 2] = d[i + 2];
@@ -338,17 +357,17 @@
         var r = buf[b], g = buf[b + 1], bl = buf[b + 2];
         var c = nearestColor(r, g, bl, pal);
         var er = r - c[0], eg = g - c[1], eb = bl - c[2];
-        d[oi] = c[0]; d[oi + 1] = c[1]; d[oi + 2] = c[2]; d[oi + 3] = 255;
-        var spread = function (dx, dy, f) {
-          var nx = x + dx, ny = y + dy;
-          if (nx < 0 || ny < 0 || nx >= w || ny >= h) return;
-          var nb = (ny * w + nx) * 3;
-          buf[nb] += er * f; buf[nb + 1] += eg * f; buf[nb + 2] += eb * f;
-        };
-        spread(1, 0, 7 / 16);
-        spread(-1, 1, 3 / 16);
-        spread(0, 1, 5 / 16);
-        spread(1, 1, 1 / 16);
+        d[oi] = c[0]; d[oi + 1] = c[1]; d[oi + 2] = c[2];
+        /* the diffusion below used to be a closure allocated per pixel; the
+           four neighbours are written out instead, same arithmetic, no
+           allocation in the loop */
+        if (x + 1 < w) { var n1 = (y * w + x + 1) * 3; buf[n1] += er * 7 / 16; buf[n1 + 1] += eg * 7 / 16; buf[n1 + 2] += eb * 7 / 16; }
+        if (y + 1 < h) {
+          if (x > 0) { var n2 = ((y + 1) * w + x - 1) * 3; buf[n2] += er * 3 / 16; buf[n2 + 1] += eg * 3 / 16; buf[n2 + 2] += eb * 3 / 16; }
+          var n3 = ((y + 1) * w + x) * 3;
+          buf[n3] += er * 5 / 16; buf[n3 + 1] += eg * 5 / 16; buf[n3 + 2] += eb * 5 / 16;
+          if (x + 1 < w) { var n4 = ((y + 1) * w + x + 1) * 3; buf[n4] += er * 1 / 16; buf[n4 + 1] += eg * 1 / 16; buf[n4 + 2] += eb * 1 / 16; }
+        }
       }
     }
     return img;
@@ -363,6 +382,7 @@
 
   function ditherBayer(img, paletteHexes, strength) {
     var pal = paletteToRgb(paletteHexes), w = img.width, h = img.height, d = img.data;
+    if (!pal.length) return img;
     var amp = (strength == null ? 32 : strength);
     for (var y = 0; y < h; y++) {
       for (var x = 0; x < w; x++) {

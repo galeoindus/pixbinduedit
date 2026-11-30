@@ -217,5 +217,41 @@ const squareWebp = C.fitExport(1080, 1080, 16, C.exportSideLimit('image/webp'));
 ok('a square artboard clamps to 15x at most for WebP',
   squareWebp.ok && squareWebp.scale <= 15 && squareWebp.w <= 16383, JSON.stringify(squareWebp));
 
+
+/* --------------------------------------------------------- core regressions
+ * Each of these pins a defect that shipped: the probe that found it is the
+ * assertion here, so the same mistake cannot come back quietly.
+ */
+
+(function () {
+  const w = 20, h = 20;
+  const edge = { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) };
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      const inside = x < 10;
+      edge.data[i] = inside ? 255 : 0;
+      edge.data[i + 1] = inside ? 40 : 0;
+      edge.data[i + 2] = inside ? 40 : 0;
+      edge.data[i + 3] = inside ? 255 : 0;
+    }
+  }
+  C.blur(edge, 3);
+  const ei = (10 * w + 9) * 4;
+  ok('blur keeps the colour at a transparent edge', edge.data[ei] > 240, edge.data[ei]);
+  ok('blur softens the alpha at that edge', edge.data[ei + 3] > 60 && edge.data[ei + 3] < 255, edge.data[ei + 3]);
+
+  const soft = { width: 2, height: 1, data: new Uint8ClampedArray([255, 0, 0, 255, 255, 0, 0, 60]) };
+  C.quantize(soft, ['#ff0000', '#000000']);
+  ok('quantise keeps an opaque pixel opaque', soft.data[3] === 255);
+  ok('quantise keeps a soft edge soft', soft.data[7] === 60, soft.data[7]);
+
+  const empty = { width: 2, height: 2, data: new Uint8ClampedArray(16).fill(128) };
+  const before = [...empty.data];
+  let threw = false;
+  try { C.quantize(empty, []); } catch (e) { threw = true; }
+  ok('an empty palette is a no-op, not a crash', !threw && [...empty.data].every((v, i) => v === before[i]));
+})();
+
 console.log(fails ? `\n${fails} FAILURE(S)` : '\nALL CORE TESTS PASSED');
 process.exit(fails?1:0);
