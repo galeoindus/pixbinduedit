@@ -83,7 +83,12 @@ jobs:
         with:
           node-version: '20'
       - name: Install the headless test driver
-        run: npm install --no-save puppeteer-core
+        # Pinned to the major that was actually run against this commit. A bare
+        # `puppeteer-core` resolves to whatever published last, so a new major
+        # could turn main red without a single line of this repository changing
+        # — and the failure would look like a broken editor, not a new driver.
+        # 24.43.1 drove the full UI suite here.
+        run: npm install --no-save 'puppeteer-core@^24'
       - name: Drive the editor in Chromium
         env:
           CHROME_PATH: /usr/bin/google-chrome
