@@ -34,6 +34,18 @@
     '🤖', '💎', '🎈', '🍕', '😀', '😎', '🚀', '💡', '🏆', '🎯'
   ];
 
+  /* Brush presets, the five jobs a brush is actually used for. The numbers
+     follow the conventions the big editors settled on: ink is hard and dense,
+     an airbrush is soft with low flow, a marker sits between the two, and the
+     pixel preset is a hard square with wide spacing so dabs stay countable. */
+  var BRUSH_PRESETS = {
+    ink: { hardness: 95, flow: 100, spacing: 4, smooth: 35, tip: 'round' },
+    airbrush: { hardness: 5, flow: 22, spacing: 8, smooth: 20, tip: 'round' },
+    marker: { hardness: 70, flow: 65, spacing: 6, smooth: 10, tip: 'round' },
+    pixel: { hardness: 100, flow: 100, spacing: 20, smooth: 0, tip: 'square' },
+    charcoal: { hardness: 25, flow: 45, spacing: 26, smooth: 5, tip: 'round' }
+  };
+
   var FONTS = [
     { name: 'Arcade', css: "'Press Start 2P', monospace" },
     { name: 'Bungee', css: 'Bungee, Impact, sans-serif' },
@@ -59,6 +71,10 @@
     tool: 'pencil',
     color: '#1b1b1f', color2: '#ffffff',
     brush: 1, opacity: 1, tolerance: 0,
+    /* Paint brush: the four numbers every raster editor exposes (Aseprite's
+       brush size, Photoshop's hardness and flow, Procreate's spacing) plus the
+       stabiliser and the tip shape. */
+    hardness: 80, flow: 100, spacing: 12, smooth: 0, tip: 'round', pressFlow: false,
     symX: false, symY: false, showGrid: false, showChecker: true, crisp: false,
     fillShapes: false, strokeActive: false, pressureEnabled: false,
     sel: null, floating: null, preview: null, drag: null, panning: null,
@@ -1048,6 +1064,220 @@
     target.restore();
   }
 
+  /* --------------------------------------------------------- brush engine ---
+   * A paint brush is a stream of dabs laid along the pointer path — the model
+   * every raster editor uses (Aseprite's brush, Photoshop's hardness and flow,
+   * Procreate's spacing and StreamLine). Four numbers describe it: size in
+   * document pixels, hardness as the solid core of a dab, flow as the alpha of
+   * one dab, and spacing as the distance between dabs as a percentage of the
+   * size. Overlapping dabs build up, so flow and opacity do different jobs:
+   * flow is per dab, opacity caps the finished stroke. */
+  function rgbaOf(hex, a) {
+    var c = C.hexToRgb(hex) || [0, 0, 0, 255];
+    return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')';
+  }
+
+  function brushStep(size) {
+    return Math.max(0.5, size * (Math.max(1, S.spacing) / 100));
+  }
+
+  /* A mouse has no pressure and reports 0, which would paint nothing, so a
+     non-pen pointer counts as full pressure. */
+  function pressureOf(e) {
+    if (!e || e.pointerType !== 'pen') return 1;
+    var p = Number(e.pressure);
+    if (!isFinite(p) || p <= 0) p = 0.5;
+    return Math.max(0, Math.min(1, p));
+  }
+
+  function flowOf(pressure) {
+    var a = Math.max(0.01, Math.min(1, S.flow / 100));
+    if (S.pressFlow && pressure < 1) a *= 0.25 + 0.75 * pressure;
+    return a;
+  }
+
+  /* One dab, mirrored when symmetry is on. `mirror` is false for the preview
+     canvas, which is its own little world with no symmetry. */
+  function brushDab(ctx, x, y, size, colorHex, erase, alpha, mirror) {
+    var r = Math.max(0.5, size / 2);
+    var combos = [[1, 1]];
+    if (mirror !== false) {
+      if (S.symX) combos.push([-1, 1]);
+      if (S.symY) combos.push([1, -1]);
+      if (S.symX && S.symY) combos.push([-1, -1]);
+    }
+    ctx.save();
+    ctx.globalCompositeOperation = erase ? 'destination-out' : 'source-over';
+    ctx.globalAlpha = Math.max(0.01, Math.min(1, alpha));
+    for (var i = 0; i < combos.length; i++) {
+      var c = combos[i];
+      var px = c[0] < 0 ? S.w - x : x;
+      var py = c[1] < 0 ? S.h - y : y;
+      if (S.tip === 'square' || S.crisp) {
+        ctx.fillStyle = colorHex;
+        ctx.fillRect(px - r, py - r, r * 2, r * 2);
+      } else {
+        /* A radial gradient from a solid core to nothing at the rim. A fully
+           hard brush would make the two radii equal, and a radial gradient
+           with equal radii paints nothing at all, so the core stops just
+           inside the rim. */
+        var hard = Math.max(0, Math.min(100, S.hardness)) / 100;
+        var core = Math.min(r * 0.98, r * hard);
+        var g = ctx.createRadialGradient(px, py, Math.max(0.01, core), px, py, Math.max(0.02, r));
+        g.addColorStop(0, rgbaOf(colorHex, 1));
+        g.addColorStop(1, rgbaOf(colorHex, 0));
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(px, py, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  /* Lays dabs between a and b, carrying `travelled` — the distance already
+     covered since the last dab — so a slow stroke and a fast one keep the same
+     dab spacing instead of turning into a dotted line when the pointer is
+     quick. Returns the new carry. */
+  function brushSegment(ctx, a, b, colorHex, erase, size, alpha, travelled, mirror) {
+    var dx = b.x - a.x, dy = b.y - a.y;
+    var len = Math.sqrt(dx * dx + dy * dy);
+    var step = brushStep(size);
+    var need = step - travelled;
+    var t = 0, last = 0, dabs = 0;
+    while (need <= len - t + 1e-6 && dabs < 4000) {
+      t += need;
+      var f = len > 1e-6 ? t / len : 0;
+      brushDab(ctx, a.x + dx * f, a.y + dy * f, size, colorHex, erase, alpha, mirror !== false);
+      last = t;
+      need = step;
+      dabs++;
+    }
+    return dabs ? (len - last) : (travelled + len);
+  }
+
+  /* ------------------------------------------------------- brush cursor meter
+   * The ring is the dab at the current zoom, the core is its hard centre (the
+   * hardness setting), the tag reads size and flow, and the bar under it is
+   * live stylus pressure. It is a DOM element rather than part of the canvas:
+   * a ring that follows the pointer on every move would otherwise force a full
+   * stage repaint for every pixel of travel. */
+  var meterNodes = null;
+  var lastPointer = null;
+
+  function meterEls() {
+    if (!meterNodes) {
+      meterNodes = {
+        box: byId('brush-meter'), ring: byId('bm-ring'), core: byId('bm-core'),
+        tag: byId('bm-tag'), press: byId('bm-press'), fill: byId('bm-press-fill')
+      };
+    }
+    return meterNodes;
+  }
+
+  function paintsWithBrush() {
+    return S.tool === 'brush' || S.tool === 'pencil' || S.tool === 'eraser';
+  }
+
+  function hideBrushMeter() {
+    var m = meterEls();
+    if (m.box) m.box.hidden = true;
+  }
+
+  function updateBrushMeter(e) {
+    var m = meterEls();
+    if (!m.box) return;
+    if (e && typeof e.clientX === 'number') {
+      lastPointer = {
+        x: e.clientX, y: e.clientY,
+        pointerType: e.pointerType || 'mouse', pressure: e.pressure
+      };
+    }
+    /* A finger covers the ring it would draw, so touch gets no meter. */
+    if (!paintsWithBrush() || !lastPointer || lastPointer.pointerType === 'touch') {
+      hideBrushMeter();
+      return;
+    }
+    var d = Math.max(3, S.brush * effZoom());
+    var core = d * (Math.max(0, Math.min(100, S.hardness)) / 100);
+    m.box.hidden = false;
+    m.box.style.transform = 'translate(' + lastPointer.x + 'px,' + lastPointer.y + 'px)';
+    m.ring.style.width = m.ring.style.height = d + 'px';
+    m.core.style.width = m.core.style.height = core + 'px';
+    m.tag.textContent = S.brush + ' px · ' + Math.round(S.flow) + '% flow';
+    var pen = lastPointer.pointerType === 'pen';
+    m.press.classList.toggle('on', pen);
+    if (pen) {
+      m.fill.style.width = Math.round(
+        pressureOf({ pointerType: 'pen', pressure: lastPointer.pressure }) * 100) + '%';
+    }
+  }
+
+  /* S.brush is the only source of truth for the size: the quick bar, the brush
+     panel, the readout and the cursor ring are all kept in step from here, so
+     the four cannot disagree about what the next dab will be. */
+  function syncBrushUI() {
+    [['q-brush', 'brush', 'q-brush-val'], ['b-size', 'brush', 'b-size-val'],
+     ['b-hardness', 'hardness', 'b-hardness-val'], ['b-flow', 'flow', 'b-flow-val'],
+     ['b-spacing', 'spacing', 'b-spacing-val'], ['b-smooth', 'smooth', 'b-smooth-val']]
+      .forEach(function (row) {
+        var input = byId(row[0]);
+        if (input) input.value = S[row[1]];
+        var out = byId(row[2]);
+        if (out) out.textContent = S[row[1]];
+      });
+    var tip = byId('b-tip');
+    if (tip) tip.value = S.tip;
+    var ps = byId('b-press-size');
+    if (ps) {
+      ps.classList.toggle('on', !!S.pressureEnabled);
+      ps.setAttribute('aria-pressed', S.pressureEnabled ? 'true' : 'false');
+    }
+    var pf = byId('b-press-flow');
+    if (pf) {
+      pf.classList.toggle('on', !!S.pressFlow);
+      pf.setAttribute('aria-pressed', S.pressFlow ? 'true' : 'false');
+    }
+    var ro = byId('brush-readout');
+    if (ro) {
+      ro.textContent = S.brush + ' px · hard ' + S.hardness + ' · flow ' + S.flow +
+        ' · gap ' + S.spacing + '%' + (S.smooth ? ' · stabiliser ' + S.smooth : '');
+    }
+    drawBrushPreview();
+    updateBrushMeter();
+  }
+
+  /* The panel's own meter: the dab and a sample stroke drawn with the settings
+     in force, on a checkerboard so a soft edge and a low flow read as alpha
+     instead of as grey paint. */
+  function drawBrushPreview() {
+    var cv = byId('brush-preview');
+    if (!cv || !cv.getContext) return;
+    var ctx = cv.getContext('2d');
+    var w = cv.width, h = cv.height;
+    ctx.clearRect(0, 0, w, h);
+    var s = 8;
+    for (var y = 0; y < h; y += s) {
+      for (var x = 0; x < w; x += s) {
+        ctx.fillStyle = ((x / s + y / s) % 2 === 0) ? '#1a1d24' : '#23262e';
+        ctx.fillRect(x, y, s, s);
+      }
+    }
+    /* Three times the document size, clamped, so a 1 px dab is still visible
+       and a 128 px one does not fill the panel. */
+    var size = Math.max(4, Math.min(h * 0.6, S.brush * 3));
+    var color = S.color;
+    var travelled = brushStep(size);
+    var prev = { x: 20, y: h / 2 };
+    brushDab(ctx, prev.x, prev.y, size, color, false, flowOf(1), false);
+    for (var i = 1; i <= 24; i++) {
+      var t = i / 24;
+      var pt = { x: 20 + t * (w - 44), y: h / 2 + Math.sin(t * Math.PI * 2) * (h * 0.2) };
+      travelled = brushSegment(ctx, prev, pt, color, false, size, flowOf(1), travelled, false);
+      prev = pt;
+    }
+  }
+
   function bucketFill(p) {
     var l = guardLayer();
     if (!l) return;
@@ -1091,13 +1321,25 @@
     var color = e.button === 2 ? S.color2 : S.color;
     var l = activeLayer();
 
-    if (S.tool === 'pencil' || S.tool === 'eraser') {
+    if (S.tool === 'pencil' || S.tool === 'eraser' || S.tool === 'brush') {
       if (!guardLayer()) return;
       var erase = S.tool === 'eraser';
       var fp = pointFromEvent(e);
       var brushAtDown = brushForPointer(e);
-      S.drag = { type: 'draw', last: p, lastPt: fp, lastBrush: brushAtDown, color: color, erase: erase, pointerId: e.pointerId };
-      if (S.crisp) {
+      var isBrush = S.tool === 'brush';
+      S.drag = {
+        type: 'draw', brush: isBrush, last: p, lastPt: fp, smoothPt: fp,
+        lastBrush: brushAtDown, travelled: 0, color: color, erase: erase,
+        pointerId: e.pointerId
+      };
+      if (isBrush) {
+        /* A brush goes through its own buffer at flow alpha, so a stroke is
+           built up from dabs and then composited once at the opacity the
+           quick bar shows. */
+        beginStrokeBuffer();
+        S.drag.travelled = brushSegment(strokeCtx, fp, fp, color, false, brushAtDown,
+          flowOf(pressureOf(e)), brushStep(brushAtDown));
+      } else if (S.crisp) {
         stampAt(l, p.x, p.y, color, erase, brushAtDown);
       } else if (erase) {
         paintSegment(l.ctx, fp, fp, color, true, brushAtDown);
@@ -1235,16 +1477,32 @@
       var fp = pointFromEvent(e);
       var pressureBrush = brushForPointer(e);
       var segmentBrush = (S.drag.lastBrush + pressureBrush) / 2;
-      if (S.crisp) {
+      /* Stabiliser — Aseprite's stabiliser, Procreate's StreamLine: the stroke
+         is drawn at a point that lags the pointer, so a tremor averages out
+         instead of being recorded. 0 is off, which is what sketching wants. */
+      var from = S.drag.smoothPt || fp;
+      var to = fp;
+      if (S.smooth > 0) {
+        var lag = (S.smooth / 100) * 0.85;
+        to = {
+          x: from.x + (fp.x - from.x) * (1 - lag),
+          y: from.y + (fp.y - from.y) * (1 - lag)
+        };
+      }
+      S.drag.smoothPt = to;
+      if (S.drag.brush) {
+        S.drag.travelled = brushSegment(strokeCtx, from, to, S.drag.color, false,
+          segmentBrush, flowOf(pressureOf(e)), S.drag.travelled);
+        S.drag.last = p;
+      } else if (S.crisp) {
         if (!p.inside) { S.drag.last = p; S.drag.lastBrush = pressureBrush; return false; }
         strokeTo(l, S.drag.last.x, S.drag.last.y, p.x, p.y, S.drag.color, S.drag.erase, pressureBrush);
         S.drag.last = p;
       } else {
-        var from = S.drag.lastPt || fp;
-        paintSegment(S.drag.erase ? l.ctx : strokeCtx, from, fp, S.drag.color, S.drag.erase, segmentBrush);
-        S.drag.lastPt = fp;
+        paintSegment(S.drag.erase ? l.ctx : strokeCtx, from, to, S.drag.color, S.drag.erase, segmentBrush);
         S.drag.last = p;
       }
+      S.drag.lastPt = to;
       S.drag.lastBrush = pressureBrush;
       changed = true;
     } else if (S.drag.type === 'shape') {
@@ -2813,6 +3071,11 @@
       if (shouldRender) scheduleRender();
     });
     window.addEventListener('pointerup', onUp);
+    /* The cursor meter rides with the pointer on the stage and leaves with it. */
+    stage.addEventListener('pointermove', updateBrushMeter);
+    stage.addEventListener('pointerdown', updateBrushMeter);
+    stage.addEventListener('pointerleave', function () { lastPointer = null; hideBrushMeter(); });
+    stage.addEventListener('pointercancel', function () { lastPointer = null; hideBrushMeter(); });
     screen.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
     $$('.tool[data-tool]').forEach(function (b) {
@@ -2823,6 +3086,53 @@
           x.setAttribute('aria-pressed', x === b ? 'true' : 'false');
         });
         stage.style.cursor = S.tool === 'hand' ? 'grab' : (S.tool === 'text' ? 'text' : 'crosshair');
+        updateBrushMeter();
+      };
+    });
+
+    /* ---- brush panel. Every control writes straight to S and then calls
+       syncBrushUI(), which repaints the readout, the panel meter and the cursor
+       ring from the same numbers, so nothing can drift out of step. */
+    [['b-size', 'brush', 1, 128], ['b-hardness', 'hardness', 0, 100],
+     ['b-flow', 'flow', 1, 100], ['b-spacing', 'spacing', 1, 100],
+     ['b-smooth', 'smooth', 0, 100]].forEach(function (f) {
+      on(f[0], 'input', function () {
+        S[f[1]] = Math.max(f[2], Math.min(f[3], Math.round(+this.value)));
+        syncBrushUI();
+      });
+    });
+    on('b-tip', 'change', function () {
+      S.tip = this.value === 'square' ? 'square' : 'round';
+      syncBrushUI();
+    });
+    on('b-press-size', 'click', function () {
+      S.pressureEnabled = !S.pressureEnabled;
+      syncBrushUI();
+      toast(S.pressureEnabled ? 'Pressure changes brush size' : 'Pressure does not change brush size');
+    });
+    on('b-press-flow', 'click', function () {
+      S.pressFlow = !S.pressFlow;
+      syncBrushUI();
+      toast(S.pressFlow ? 'Pressure changes brush flow' : 'Pressure does not change brush flow');
+    });
+    $$('[data-brush-preset]').forEach(function (b) {
+      b.onclick = function () {
+        var preset = BRUSH_PRESETS[b.dataset.brushPreset];
+        if (!preset) return;
+        S.hardness = preset.hardness;
+        S.flow = preset.flow;
+        S.spacing = preset.spacing;
+        S.smooth = preset.smooth;
+        S.tip = preset.tip;
+        /* Choosing a brush preset means you want to paint with it. */
+        S.tool = 'brush';
+        $$('.tool[data-tool]').forEach(function (x) {
+          var isOn = x.dataset.tool === S.tool;
+          x.classList.toggle('active', isOn);
+          x.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+        });
+        syncBrushUI();
+        toast('Brush preset: ' + b.textContent);
       };
     });
 
@@ -2907,11 +3217,12 @@
         '<h4>5 · Export</h4><p class="hint">Export PNG (transparency), JPEG or WebP at 1×–20×. Projects save as JSON and reopen with layers and text intact.</p>' +
         '<h4>6 · Phone &amp; tablet</h4><p class="hint">The bottom handle opens or closes the inspector. One finger draws; use two fingers to zoom and pan. Lift both fingers and tap again to resume drawing. Rotate the device when you need a wider workspace.</p>' +
         '<h4>7 · Offline &amp; recovery</h4><p class="hint">After the first visit, install the app from your browser menu and reopen it offline. Projects autosave on this device; use Restore autosave if needed. The twenty Nirbhar tools and the ten-language manual work locally. The optional AI background-removal beta needs a one-time model download (about 40 MB); your photo is still processed on this device and is never uploaded.</p>' +
+        '<h4>8 · Brush</h4><p class="hint">Pick the Brush (B) and open the Brush tab. Size, hardness, flow, spacing and the stabiliser are the five numbers that make one brush feel like ink, airbrush, marker, pixel or charcoal — the presets are those five, ready to use. A ring the size of the dab follows the cursor, its inner disc shows hardness, and a stylus shows live pressure under it.</p>' +
         '<h4>Shortcuts</h4><div class="hint" style="line-height:1.9">' +
-        '<b>B</b> pencil · <b>E</b> eraser · <b>G</b> fill · <b>I</b> eyedropper<br>' +
+        '<b>B</b> brush · <b>P</b> pen · <b>E</b> eraser · <b>G</b> fill · <b>I</b> eyedropper<br>' +
         '<b>L</b> line · <b>R</b> rectangle · <b>O</b> ellipse<br>' +
         '<b>M</b> select · <b>T</b> text · <b>H</b> pan · <b>X</b> swap colours<br>' +
-        '<b>[</b> <b>]</b> brush size · <b>+</b> <b>−</b> zoom · <b>0</b> fit<br>' +
+        '<b>[</b> <b>]</b> brush size (Shift steps by 10) · <b>+</b> <b>−</b> zoom · <b>0</b> fit<br>' +
         '<b>Ctrl+Z</b> undo · <b>Ctrl+Shift+Z</b> redo · <b>Ctrl+A</b> select all<br>' +
         '<b>Delete</b> clear selection · <b>Esc</b> deselect<br><br>' +
         'Right-click draws with the secondary colour.</div></div>', function () {}, 'Got it');
@@ -2920,8 +3231,8 @@
     $$('#tabs .tab').forEach(function (b) { b.onclick = function () { toggleTab(b.dataset.tab); }; });
 
     on('q-brush', 'input', function () {
-      S.brush = +this.value;
-      byId('q-brush-val').textContent = this.value;
+      S.brush = Math.max(1, Math.min(128, Math.round(+this.value)));
+      syncBrushUI();
     });
     on('q-opacity', 'input', function () {
       S.opacity = +this.value / 100;
@@ -2930,6 +3241,7 @@
     on('q-pressure', 'click', function () {
       S.pressureEnabled = !S.pressureEnabled;
       setToggle(this, S.pressureEnabled);
+      syncBrushUI();
       toast(S.pressureEnabled ? 'Pen pressure enabled' : 'Pen pressure disabled');
     });
     /* Every quickbar toggle keeps `aria-pressed` in step with its `.on` class.
@@ -3220,6 +3532,7 @@
       e.target.value = '';
     });
 
+    syncBrushUI();
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', function (e) { if (e.code === 'Space') S.spaceDown = false; });
     function syncDeviceProfile() {
@@ -3703,7 +4016,7 @@
   /* ---------------------------------------------------------------- keyboard */
 
   var TOOL_KEYS = {
-    b: 'pencil', p: 'pencil', e: 'eraser', g: 'bucket', l: 'line',
+    b: 'brush', p: 'pencil', e: 'eraser', g: 'bucket', l: 'line',
     r: 'rect', o: 'ellipse', i: 'picker', m: 'select', t: 'text', h: 'hand', c: 'crop'
   };
 
@@ -3761,12 +4074,18 @@
         x.classList.toggle('active', on);
         x.setAttribute('aria-pressed', on ? 'true' : 'false');
       });
+      updateBrushMeter();
       return;
     }
     if (k === 'x') { swapColours(); return; }
     if (k === 'n') { openTab('nirbhar'); return; }
-    if (k === '[') { S.brush = Math.max(1, S.brush - 1); byId('q-brush').value = S.brush; byId('q-brush-val').textContent = S.brush; return; }
-    if (k === ']') { S.brush = Math.min(24, S.brush + 1); byId('q-brush').value = S.brush; byId('q-brush-val').textContent = S.brush; return; }
+    if (k === '[' || k === ']') {
+      /* Shift steps by ten, the way a size class is usually jumped. */
+      var brushDelta = (k === ']' ? 1 : -1) * (e.shiftKey ? 10 : 1);
+      S.brush = Math.max(1, Math.min(128, S.brush + brushDelta));
+      syncBrushUI();
+      return;
+    }
     if (k === '+' || k === '=') { setZoom(effZoom() + 1); return; }
     if (k === '-') { setZoom(effZoom() - 1); return; }
     if (k === '0') { fitZoom(); return; }

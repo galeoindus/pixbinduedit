@@ -161,8 +161,11 @@
 
   <main class="workspace">
     <aside class="rail" id="rail" aria-label="Tools">
-      <button class="tool active" data-tool="pencil" title="Pencil (B)" aria-pressed="true">
+      <button class="tool active" data-tool="pencil" title="Pen (P)" aria-pressed="true">
         <svg viewBox="0 0 24 24"><path d="M4 20l4-1 10-10-3-3L5 16l-1 4z"/><path d="M14 6l3 3"/></svg><span>Pen</span>
+      </button>
+      <button class="tool" data-tool="brush" title="Paint brush (B) — size, hardness, flow, spacing, stabiliser" aria-pressed="false">
+        <svg viewBox="0 0 24 24"><path d="M19 3c-4 1-9 6-9 6l5 5s5-5 6-9a1.2 1.2 0 0 0-2-2z"/><path d="M10 9l5 5-3 3-4 1 1-4 1-5z"/></svg><span>Brush</span>
       </button>
       <button class="tool" data-tool="eraser" title="Eraser (E)" aria-pressed="false">
         <svg viewBox="0 0 24 24"><path d="M4 16l7-7 6 6-3 3H7l-3-2z"/><path d="M11 9l6-6 6 6-6 6"/></svg><span>Erase</span>
@@ -205,7 +208,7 @@
 
     <section class="canvas-area" id="canvas-area">
       <div class="quickbar" id="quickbar">
-        <label class="q"><span>Size</span><input type="range" id="q-brush" min="1" max="24" value="1"><b id="q-brush-val">1</b></label>
+        <label class="q"><span>Size</span><input type="range" id="q-brush" min="1" max="128" value="1" title="Brush size in pixels ( [ and ] )"><b id="q-brush-val">1</b></label>
         <label class="q"><span>Alpha</span><input type="range" id="q-opacity" min="10" max="100" value="100"><b id="q-opacity-val">100</b></label>
         <button class="q-toggle" id="q-mirror-x" aria-label="Mirror X" aria-pressed="false" title="Mirror X">⇔</button>
         <button class="q-toggle" id="q-mirror-y" aria-label="Mirror Y" aria-pressed="false" title="Mirror Y">⇕</button>
@@ -254,6 +257,7 @@
            labelled by its tab. -->
       <div class="tabs" id="tabs" role="tablist" aria-label="Editor panels">
         <button class="tab active" role="tab" id="tab-text" aria-selected="true" aria-controls="pane-text" tabindex="0" data-tab="text">Text</button>
+        <button class="tab" role="tab" id="tab-brush" aria-selected="false" aria-controls="pane-brush" tabindex="-1" data-tab="brush">Brush</button>
         <button class="tab" role="tab" id="tab-stickers" aria-selected="false" aria-controls="pane-stickers" tabindex="-1" data-tab="stickers">Sticker</button>
         <button class="tab" role="tab" id="tab-photo" aria-selected="false" aria-controls="pane-photo" tabindex="-1" data-tab="photo">Photo</button>
         <button class="tab" role="tab" id="tab-colour" aria-selected="false" aria-controls="pane-colour" tabindex="-1" data-tab="colour">Colour</button>
@@ -264,6 +268,35 @@
       </div>
 
       <div class="sheet-body" id="sheet-body">
+
+        <!-- ----------------------------------------------------------- BRUSH -->
+        <section class="pane" id="pane-brush" role="tabpanel" aria-labelledby="tab-brush" tabindex="0" data-pane="brush">
+          <h4 role="heading" aria-level="2">Brush meter</h4>
+          <!-- The meter draws the dab and a sample stroke with the settings in
+               force, so hardness, flow and spacing are visible before you
+               touch the canvas instead of being discovered mid-stroke. -->
+          <canvas id="brush-preview" width="300" height="104" aria-label="Brush preview: the current dab and a sample stroke"></canvas>
+          <p class="hint" id="brush-readout">1 px · hard 80 · flow 100 · gap 12%</p>
+          <div class="row"><label for="b-size">Size</label><input type="range" id="b-size" min="1" max="128" value="1"><b id="b-size-val">1</b></div>
+          <div class="row"><label for="b-hardness">Hardness</label><input type="range" id="b-hardness" min="0" max="100" value="80"><b id="b-hardness-val">80</b></div>
+          <div class="row"><label for="b-flow">Flow</label><input type="range" id="b-flow" min="1" max="100" value="100"><b id="b-flow-val">100</b></div>
+          <div class="row"><label for="b-spacing">Spacing</label><input type="range" id="b-spacing" min="1" max="100" value="12"><b id="b-spacing-val">12</b></div>
+          <div class="row"><label for="b-smooth">Stabiliser</label><input type="range" id="b-smooth" min="0" max="100" value="0"><b id="b-smooth-val">0</b></div>
+          <div class="row"><label for="b-tip">Tip</label><select id="b-tip"><option value="round">Round</option><option value="square">Square</option></select></div>
+          <div class="row tight">
+            <button class="toggle on" id="b-press-size" aria-pressed="true">Pressure → size</button>
+            <button class="toggle" id="b-press-flow" aria-pressed="false">Pressure → flow</button>
+          </div>
+          <h4 role="heading" aria-level="2">Presets</h4>
+          <div class="row tight brush-presets" id="brush-presets">
+            <button class="btn" data-brush-preset="ink">Ink</button>
+            <button class="btn" data-brush-preset="airbrush">Airbrush</button>
+            <button class="btn" data-brush-preset="marker">Marker</button>
+            <button class="btn" data-brush-preset="pixel">Pixel</button>
+            <button class="btn" data-brush-preset="charcoal">Charcoal</button>
+          </div>
+          <p class="hint">Flow is the ink of one dab, so overlapping dabs build up; Opacity (quick bar) caps the whole stroke. Spacing is the gap between dabs as a percentage of the size. The stabiliser averages pointer movement — raise it for smooth inking, keep it at 0 for sketching. A ring the size of the dab follows the cursor on the canvas.</p>
+        </section>
 
         <!-- ------------------------------------------------------------ TEXT -->
         <section class="pane active" id="pane-text" role="tabpanel" aria-labelledby="tab-text" tabindex="0" data-pane="text">
@@ -526,6 +559,18 @@
 <input type="file" id="file-open" accept=".json,application/json" hidden>
 <input type="file" id="font-upload" accept=".ttf,.otf,.woff,.woff2" hidden>
 <div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+
+<!-- Brush cursor meter. It is a DOM element, not part of the canvas: a ring the
+     size of the dab has to follow the pointer on every move, and repainting the
+     whole stage for that would cost a frame per pixel of travel. The ring is the
+     brush, the core is its hard centre (hardness), the tag is the size and flow,
+     and the bar underneath is live stylus pressure. -->
+<div class="brush-meter" id="brush-meter" aria-hidden="true" hidden>
+  <span class="bm-ring" id="bm-ring"></span>
+  <span class="bm-core" id="bm-core"></span>
+  <span class="bm-tag" id="bm-tag">1 px</span>
+  <span class="bm-press" id="bm-press"><i id="bm-press-fill"></i></span>
+</div>
 
 <!-- `defer` on every module: they are already at the end of <body>, but the
      parser still stops to fetch and execute each one in turn. With `defer` they

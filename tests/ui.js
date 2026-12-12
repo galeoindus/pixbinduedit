@@ -119,7 +119,7 @@ const check = (name, ok, detail) => {
     return dup;
   });
   check('no duplicate element ids', dupIds.length === 0, dupIds.join(', '));
-  check('boots with all controls', boot.tools === 11 && boot.tabs === 8 && boot.panes === 8 && boot.layers === 1, JSON.stringify(boot));
+  check('boots with all controls', boot.tools === 12 && boot.tabs === 9 && boot.panes === 9 && boot.layers === 1, JSON.stringify(boot));
 
   // 2 pencil / undo / redo
   await tool('pencil');
@@ -139,6 +139,42 @@ const check = (name, ok, detail) => {
   await stroke(40, 30, 40, 30);
   const wide = await pixel(41, 31);
   check('brush size widens the stamp', wide[3] > 0, wide);
+
+  // 3b paint brush: parameters, presets and the cursor meter
+  await tool('brush');
+  await setRange('b-size', 8);
+  await setRange('b-hardness', 90);
+  await setRange('b-flow', 100);
+  await setRange('b-spacing', 10);
+  check('brush panel drives the quick bar size',
+    (await page.evaluate(() => document.querySelector('#q-brush').value)) === '8');
+  await stroke(10, 45, 50, 45);
+  const painted = await page.evaluate(() => {
+    const c = document.querySelector('#screen');
+    const ctx = c.getContext('2d');
+    const d = ctx.getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++;
+    return n;
+  });
+  check('brush paints a stroke', painted > 200, painted);
+  await click('[data-brush-preset="airbrush"]');
+  const airbrush = await page.evaluate(() => ({
+    hard: document.querySelector('#b-hardness').value,
+    flow: document.querySelector('#b-flow').value,
+    tool: document.querySelector('.tool.active').dataset.tool
+  }));
+  check('brush preset applies and selects the brush',
+    airbrush.hard === '5' && airbrush.flow === '22' && airbrush.tool === 'brush', JSON.stringify(airbrush));
+  await page.mouse.move(400, 400);
+  await page.mouse.move(420, 420);
+  await new Promise(r => setTimeout(r, 60));
+  const meter = await page.evaluate(() => {
+    const m = document.querySelector('#brush-meter');
+    return { hidden: m.hidden, tag: document.querySelector('#bm-tag').textContent };
+  });
+  check('brush cursor meter follows the pointer', meter.hidden === false && /px/.test(meter.tag), JSON.stringify(meter));
+  await tool('pencil');
 
   // 4 fill
   await tool('bucket');

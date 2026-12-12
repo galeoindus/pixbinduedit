@@ -1483,3 +1483,61 @@ html[data-device-profile] .quickbar { gap: var(--device-control-gap, 8px); }
   .stage { box-shadow: none; border: 0; }
   .stage > canvas { max-width: 100%; height: auto; }
 }
+
+/* ----------------------------------------------------------- brush meter --- */
+/* The cursor ring is a DOM box, not canvas drawing: it has to follow the
+   pointer on every move, and a full stage repaint for each of those moves would
+   cost a frame per pixel of travel. The box is zero-sized and carries the
+   position; the ring and its hard core are centred on it. */
+.brush-meter {
+  position: fixed; left: 0; top: 0;
+  width: 0; height: 0;
+  pointer-events: none;
+  z-index: 70;
+}
+.brush-meter[hidden] { display: none; }
+.brush-meter .bm-ring,
+.brush-meter .bm-core {
+  position: absolute; left: 0; top: 0;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+}
+.brush-meter .bm-ring {
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(0, 0, 0, 0.45);
+}
+.brush-meter .bm-core { background: rgba(110, 231, 183, 0.16); }
+.brush-meter .bm-tag {
+  position: absolute; left: 12px; top: 10px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(14, 17, 22, 0.88);
+  border: 1px solid var(--line);
+  color: var(--text);
+  font-size: 10.5px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.brush-meter .bm-press {
+  position: absolute; left: 12px; top: 30px;
+  display: none;
+  width: 52px; height: 4px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+}
+.brush-meter .bm-press.on { display: block; }
+.brush-meter .bm-press i { display: block; height: 100%; width: 0; background: var(--accent); }
+
+/* The brush panel's own meter: a dab and a sample stroke at the settings in
+   force, on a checkerboard so a soft edge reads as alpha, not as grey paint. */
+#brush-preview {
+  width: 100%;
+  height: auto;
+  display: block;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #161a20;
+}
+.brush-presets { flex-wrap: wrap; }
+.brush-presets .btn { flex: 1 1 auto; }

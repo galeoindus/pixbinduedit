@@ -18,9 +18,9 @@ The app opens on a **start screen** with the three jobs it is built for — Crea
 
 Everything is organised around one canvas:
 
-- **Left rail** — eleven named tools (Pen, Erase, Fill, Pick, Line, Rect, Oval, Select, Crop, Text, Pan), each with its keyboard shortcut. The colour chip at the bottom swaps primary/secondary.
-- **Quick bar** — brush size, opacity, mirror X/Y, the pixel grid, a **pixel-art mode** toggle and the transparency grid, always within reach while drawing.
-- **Right panel** (fixed beside the canvas on desktop; an expandable bottom sheet on phones and compact tablets) — eight tabs: **Text, Sticker, Photo, Colour, Layers, FX, 3D, Nirbhar**. One panel at a time, so nothing is buried in a collapsed accordion.
+- **Left rail** — twelve named tools (Pen, Brush, Erase, Fill, Pick, Line, Rect, Oval, Select, Crop, Text, Pan), each with its keyboard shortcut. The colour chip at the bottom swaps primary/secondary.
+- **Quick bar** — brush size, opacity, mirror X/Y, the pixel grid, a **pixel-art mode** toggle and the transparency grid, always within reach while drawing. A **brush meter** rides with the cursor: a ring the size of the dab, an inner disc for hardness, the size and flow in numbers, and a live pressure bar for a stylus.
+- **Right panel** (fixed beside the canvas on desktop; an expandable bottom sheet on phones and compact tablets) — nine tabs: **Text, Brush, Sticker, Photo, Colour, Layers, FX, 3D, Nirbhar**. One panel at a time, so nothing is buried in a collapsed accordion.
 - **Adaptive workspace** — phone, tablet and desktop profiles tune the tool rail, inspector sheet and control spacing to the available viewport. The inspector stays above the on-screen keyboard, respects safe-area insets and adapts after rotation or a pointer-device change. Touch controls keep comfortable hit targets, while mouse, pen and keyboard input continue to share the same tools.
 - **Save status** in the top bar tells you whether the project is saved, unsaved or autosaved.
 - **Canvas chip** in the top bar — size, resize, flip and rotate. A new document opens at a design-sized artboard (1080 px), and **New document** offers banner and social templates (Instagram 1080, Story 1080×1920, YouTube 1280×720, Banner 1500×500, Meme 800×600, Poster 1080×1350).
@@ -74,11 +74,19 @@ The modes follow the job you picked on the start screen: *Create a design* and *
 **Stickers**
 - 40 built-in shapes and emoji, adjustable size, placed at the tap anchor or centred
 
+**Brush** — a real paint brush, not a wide pencil
+- Five parameters, the set every raster editor converged on: **size** (1–128 px), **hardness** (solid core → soft edge), **flow** (the ink in one dab), **spacing** (gap between dabs as a percentage of the size) and a **stabiliser** that averages pointer movement for clean inking
+- **Flow and opacity do different jobs**, the way they do in Photoshop and Procreate: overlapping dabs build up, and opacity caps the finished stroke
+- **Presets** for the five jobs a brush is used for — Ink, Airbrush, Marker, Pixel (hard square) and Charcoal — plus a round or square tip
+- **Stylus pressure** can drive size, flow or both; a mouse keeps the chosen size
+- The **brush panel is a meter**: it draws the dab and a sample stroke with the settings in force, on a checkerboard, so a soft edge and a low flow are visible before you touch the canvas
+- Works in both modes: soft round dabs in design/photo mode, hard square dabs in pixel-art mode
+
 **Drawing**
-- Pencil, eraser, fill bucket, line, rectangle, ellipse, eyedropper, rectangular select + move, text, pan
+- Pen, paint brush, eraser, fill bucket, line, rectangle, ellipse, eyedropper, rectangular select + move, text, pan
 - **Smooth anti-aliased strokes** with round caps in design/photo mode, and hard pixel-perfect stamps in pixel-art mode
 - Strokes are painted into their own buffer and composited once, so a semi-transparent line never darkens where it overlaps itself
-- Brush size 1–24 px (default scales with the document), opacity, fill tolerance, filled or outlined shapes
+- Brush size 1–128 px (default scales with the document), opacity, fill tolerance, filled or outlined shapes
 - Mirror on X, Y, or both; pixel grid; transparency checkerboard; right-click draws with the secondary colour
 - **Ctrl/⌘ + wheel** zooms; a plain wheel scrolls the pasteboard; **Space** or the middle button pans
 
@@ -184,13 +192,13 @@ python3 -m http.server 8000
 
 | Key | Action | Key | Action |
 | --- | --- | --- | --- |
-| `B` | Pencil | `I` | Eyedropper |
-| `E` | Eraser | `M` | Select & move |
-| `G` | Fill bucket | `T` | Text |
+| `B` | Brush | `I` | Eyedropper |
+| `P` | Pen | `M` | Select & move |
+| `E` | Eraser | `T` | Text |
 | `L` | Line | `H` | Pan |
 | `R` | Rectangle | `X` | Swap colours |
-| `O` | Ellipse | `[` `]` | Brush size |
-| `N` | Nirbhar toolkit | | |
+| `O` | Ellipse | `[` `]` | Brush size (Shift = 10) |
+| `G` | Fill bucket | `N` | Nirbhar toolkit |
 | `C` | Crop | `Esc` | Deselect |
 | `+` `-` | Zoom | `0` | Fit to screen |
 | `Ctrl+Z` | Undo | `Ctrl+Shift+Z` | Redo |

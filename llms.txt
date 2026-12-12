@@ -16,6 +16,9 @@ any static host.
 - Editing a photo in the browser — crop, scale, adjust, remove a background, add
   text — with the pixels never leaving the device.
 - Turning a photo into pixel art: palette snapping, dithering and a pixel grid.
+- Painting with a real brush: size, hardness, flow, spacing and a stabiliser,
+  with five presets (Ink, Airbrush, Marker, Pixel, Charcoal), stylus pressure,
+  and a brush meter that shows the dab under the cursor.
 
 ## Where the work happens
 
