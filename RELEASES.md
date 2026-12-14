@@ -1,9 +1,10 @@
 # Releases
 
-Every version this repository has published, newest first. Generated from `git tag` and `CHANGELOG.md` by `scripts/release-index.mjs` — 181 versions between 2026-11-01 and 2026-12-14. Do not edit by hand; run the script.
+Every version this repository has published, newest first. Generated from `git tag` and `CHANGELOG.md` by `scripts/release-index.mjs` — 182 versions between 2026-11-01 and 2026-12-14. Do not edit by hand; run the script.
 
 | Version | Date | Commit | Notes |
 |---|---|---|---|
+| [v1.2.1](https://github.com/galeoindus/pixbinduedit/releases/tag/v1.2.1) | 2026-12-14 | `5363dba` | release: v1.2.1 [auto-version] |
 | [v1.2.0](https://github.com/galeoindus/pixbinduedit/releases/tag/v1.2.0) | 2026-12-14 | `d9edd14` | First public release. |
 | [v0.1.179](https://github.com/galeoindus/pixbinduedit/releases/tag/v0.1.179) | 2026-12-14 | `61a5c95` | ci: rebase the version bump before pushing it to main |
 | [v0.1.178](https://github.com/galeoindus/pixbinduedit/releases/tag/v0.1.178) | 2026-12-14 | `0ba3eb4` | release: give the project a version, a changelog and a published release |
