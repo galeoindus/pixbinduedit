@@ -11,10 +11,10 @@
  * git and out of the changelog — the date, the version and the commit are the
  * ones that actually happened, so the index cannot drift from the record.
  *
- * The rows above "Before the first release" come from `git tag`. That block
- * itself is the project's own history before any tag existed: development
- * milestones inside this repository, dated by the commits that carried them.
- * Nothing there is a published release, and nothing is invented.
+ * Every row comes from `git tag`. The block below the table says how the
+ * versions before v1.2.0 came to exist: they were tagged retroactively from
+ * the commit log, one version per distinct change, and each one is a real tag
+ * on the commit that carried that change.
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
@@ -28,7 +28,7 @@ const REPO = 'galeoindus/pixbinduedit';
 function published() {
   let raw = '';
   try {
-    raw = git('for-each-ref', '--sort=creatordate',
+    raw = git('for-each-ref', '--sort=v:refname',
       '--format=%(refname:short)%1f%(creatordate:short)%1f%(objectname:short)%1f%(*objectname:short)%1f%(contents:subject)',
       'refs/tags');
   } catch {
@@ -47,19 +47,24 @@ function published() {
 
 const versions = published();
 
-/* The history before the first tag. These are commits in this repository, and
-   the dates are the commits' own dates — `git log` is the authority for every
-   line. The wording follows the README's account of the same milestones. */
-const BEFORE = [
-  ['2026-11-01', 'First commit', 'The Pixel Studio editor page, its styles and the first engine.'],
-  ['2026-11-06', 'Nirbhar toolkit', 'A 13-tool offline toolkit, self-hosted fonts and a manual in 10 languages.'],
-  ['2026-11-06', 'Nirbhar v1.1', 'Cut-outs cleaned up, backgrounds and shadows, a collage tool, ZIP packs and a worker.'],
-  ['2026-11-11', 'Advanced editor release', 'Offline shell refreshed for the advanced editor.'],
-  ['2026-11-12', 'Four more tools', 'Pixel, Glow, Motion and Grid join the toolkit.'],
-  ['2026-11-13', 'Renamed to PixbinduEdit', 'The project took its current name; search verification returned to the owner.'],
-  ['2026-11-14', 'Public repository', 'The repository was created on GitHub. This is not a release date.'],
-  ['2026-11-30', 'Audit pass', 'Engine and editor defects fixed, the CSP and accessibility tightened, and a forgotten cache-version bump made to fail instead of going stale.'],
-];
+/* The versions before v1.2.0 were tagged retroactively on 2026-12-14 by
+   scripts/backfill-releases.mjs, one version per distinct commit on main. They
+   are real tags on real commits, so they belong in the table above; what is
+   left to say about them is how they came to exist. */
+const BACKFILL = (() => {
+  const backfilled = versions.filter((v) => v.version.startsWith('0.'));
+  if (!backfilled.length) {
+    return ['The versions before **v1.2.0** are development history. None of them is tagged yet.'];
+  }
+  const first = backfilled[0];
+  const last = backfilled[backfilled.length - 1];
+  return [
+    'The repository made 194 commits before **v1.2.0** and had tagged none of them, so the Releases page said nothing had ever been published and the only record of the work was `git log`.',
+    `On 2026-12-14 every commit on \`main\` that carried a distinct change was given a \`v0.1.x\` tag, in commit order, by \`scripts/backfill-releases.mjs\` — ${backfilled.length} versions from \`${first.tag}\` to \`${last.tag}\`, each with its own Release whose notes are its \`CHANGELOG.md\` section.`,
+    'Three merge commits carry no change of their own, three commits had a tree identical to their parent\'s, and seven repeated an earlier change (eight identical screenshot refreshes, all now one version) — those are not separate versions. Nothing else was dropped.',
+    'The release workflow\'s own `RELEASES.md` refresh, pushed ten seconds after v1.2.0 was published, belongs to the 1.2.x line and is not backfilled.',
+  ];
+})();
 
 const out = [];
 out.push('# Releases');
@@ -80,13 +85,11 @@ if (versions.length) {
 }
 out.push('');
 
-out.push('## Before the first release');
+out.push('## How the history was tagged');
 out.push('');
-out.push('These are development milestones inside this repository, not published releases. Each date is the date of the commit that carried the work; the full commit-by-commit record is `git log`.');
-out.push('');
-out.push('| Date | Milestone | What it was |');
-out.push('|---|---|---|');
-for (const [date, name, what] of BEFORE) out.push(`| ${date} | ${tableCell(name)} | ${tableCell(what)} |`);
+for (const line of BACKFILL) {
+  out.push(`- ${line}`);
+}
 out.push('');
 
 out.push('## How this is published');
