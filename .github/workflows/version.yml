@@ -1,0 +1,50 @@
+# The version files must agree on every update to main.
+#
+# Nothing in the app reads the version, so a package-lock.json left behind by a
+# hand-edited package.json is invisible — until a release is published under a
+# number one of the two files disagrees with. This is the cheap check that
+# catches it in the push that caused it.
+name: version
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: version-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+
+      - name: package.json and package-lock.json carry the same version
+        run: node scripts/version-check.mjs
+
+      - name: The changelog and the index are readable by the release workflow
+        run: |
+          set -euo pipefail
+          VERSION="$(node -p "require('./package.json').version")"
+          # A version with notes must print them; an automatic bump prints
+          # nothing and exits 1, which is the signal release.yml acts on.
+          if node scripts/changelog-section.mjs "$VERSION" > /dev/null 2>&1; then
+            echo "v${VERSION} has a changelog section."
+          else
+            echo "v${VERSION} has no changelog section — release.yml will publish it as a version bump."
+          fi
+          # RELEASES.md is refreshed by release.yml after the tag exists, so it
+          # is checked for readability here, not for freshness.
+          test -s RELEASES.md || { echo "RELEASES.md is missing"; exit 1; }

@@ -1,0 +1,100 @@
+# Publish the GitHub Release for whatever version main is carrying.
+#
+# The repository had 190 commits, a changelog and no Release at all, so the
+# Releases page showed GitHub's default "no published releases" text and the
+# only record of the work was the commit log. This workflow is the reason that
+# cannot happen again: every push to main, and every automatic version bump,
+# checks whether the version in package.json has a Release and creates it from
+# the matching CHANGELOG section.
+#
+# It is idempotent. A version that already has a Release is skipped, so the job
+# is safe to re-run and safe to trigger by hand.
+name: release
+
+on:
+  push:
+    branches: [main]
+  workflow_run:
+    # The automatic bump commits with GITHUB_TOKEN, and GitHub does not start
+    # workflows for those pushes — so a `push` trigger alone would never see
+    # the versions the bot publishes.
+    workflows: ["automatic-version-bump"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Create the Release for the current version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          VERSION="$(node -p "require('./package.json').version")"
+          TAG="v${VERSION}"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "$TAG is already published — nothing to do."
+            exit 0
+          fi
+
+          # The note is the changelog's own section, never retyped. A version
+          # with no section (an automatic patch bump) says so and points at the
+          # release that carries the content.
+          if node scripts/changelog-section.mjs "$VERSION" > /tmp/notes.md 2>/dev/null; then
+            TITLE="$TAG"
+          else
+            PREV="$(node -e "const v='$VERSION'.split('.');v[2]=String(Number(v[2])-1);console.log(v.join('.'))")"
+            {
+              echo "Automatic version bump — no functional change beyond the version number."
+              echo
+              echo "See [v${PREV}](https://github.com/${GITHUB_REPOSITORY}/releases/tag/v${PREV}) for the content of this release."
+            } > /tmp/notes.md
+            TITLE="$TAG — version bump"
+          fi
+
+          gh release create "$TAG" \
+            --target "$(git rev-parse HEAD)" \
+            --title "$TITLE" \
+            --notes-file /tmp/notes.md \
+            --latest
+          echo "Published $TAG"
+
+      # RELEASES.md lists versions from the tags, so it can only include this
+      # one after the tag exists — and the tag was created a step ago, on the
+      # remote, so it has to be fetched before the index can see it.
+      #
+      # The commit subject carries `[auto-version]` on purpose: this push runs
+      # CI like any other, and without the marker the bump workflow would treat
+      # its success as a reason to raise the version again, publish again, and
+      # never stop. The index refresh is documentation, not a release.
+      - name: Keep RELEASES.md current
+        run: |
+          set -euo pipefail
+          git fetch --tags --force origin
+          node scripts/release-index.mjs
+          if git diff --quiet -- RELEASES.md; then
+            echo "RELEASES.md is already current."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add RELEASES.md
+          git commit -m "docs: refresh the release index for v$(node -p "require('./package.json').version") [auto-version]"
+          git pull --rebase origin main
+          git push

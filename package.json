@@ -1,6 +1,14 @@
 {
   "name": "pixbinduedit",
+  "version": "1.2.0",
   "private": true,
+  "scripts": {
+    "release": "node scripts/release.mjs",
+    "releases": "node scripts/release-index.mjs",
+    "releases:check": "node scripts/release-index.mjs --check",
+    "notes": "node scripts/release-index.mjs --notes",
+    "version:check": "node scripts/version-check.mjs"
+  },
   "devDependencies": {
     "wrangler": "4.173.1"
   }
