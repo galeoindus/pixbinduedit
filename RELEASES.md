@@ -1,6 +1,10 @@
 # Releases
 
-No version has been published yet. The first one is **v1.2.0**, and `.github/workflows/release.yml` publishes it — with these notes — on the first push to `main` that carries it. Do not edit by hand; run the script.
+Every version this repository has published, newest first. Generated from `git tag` and `CHANGELOG.md` by `scripts/release-index.mjs` — 1 version between 2026-12-14 and 2026-12-14. Do not edit by hand; run the script.
+
+| Version | Date | Commit | Notes |
+|---|---|---|---|
+| [v1.2.0](https://github.com/galeoindus/pixbinduedit/releases/tag/v1.2.0) | 2026-12-14 | `d9edd14` | First public release. |
 
 ## Before the first release
 
