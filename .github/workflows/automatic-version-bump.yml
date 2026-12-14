@@ -79,5 +79,9 @@ jobs:
             exit 0
           fi
           git commit -m "release: v${VERSION} [auto-version]"
+          # The release workflow may have pushed an index refresh while this job
+          # was running; rebase onto it rather than losing the bump to a
+          # non-fast-forward push.
+          git pull --rebase origin main
           git push origin HEAD:main
           echo "Published automatic version bump to v${VERSION}."
