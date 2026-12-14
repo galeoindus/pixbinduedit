@@ -187,6 +187,21 @@ python3 -m http.server 8000
 # then open http://localhost:8000
 ```
 
+## Version and distribution
+
+The current release is **v1.2.0**, the first GitHub release, published on
+2026-12-14. The repository's first recorded source commit is dated 2026-11-01;
+the public GitHub repository was created on 2026-11-14. Those dates describe
+source history and repository creation, not earlier product releases.
+
+PixbinduEdit is distributed as a static web app, not as an installable npm
+package. GitHub provides source archives for each release; users can open
+`index.html` or host the files on any static web server. The private
+`package.json` is only for the pinned Cloudflare Wrangler deployment tool and
+does not add application runtime dependencies or a build step. Release history
+and notes are in [CHANGELOG.md](CHANGELOG.md) and
+[GitHub Releases](https://github.com/galeoindus/pixbinduedit/releases).
+
 ## Keyboard shortcuts
 
 | Key | Action | Key | Action |

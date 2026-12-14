@@ -1,7 +1,7 @@
 {
   "name": "PixbinduEdit",
   "short_name": "pixbinduedit",
-  "description": "Pixel art and text editor in your browser — 3D text, stickers, layers, palettes, templates and PNG/JPEG/WebP export.",
+  "description": "Free pixel-art, photo and text editor with layers, editable objects, effects and exports, plus twenty offline image tools. Works in your browser without uploads or an account.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

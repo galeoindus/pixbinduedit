@@ -15,7 +15,7 @@ rule it claims to obey.
 2. **Review in four lanes, in parallel.** Four read-only sub-agents, each
    returning findings with file, line, evidence and a proposed change.
    - **Defects** — the canvas engine, layers, text effects, background removal,
-     dithering, PNG export, the service worker, the eighteen Nirbhar tools.
+     dithering, PNG export, the service worker, the twenty Nirbhar tools.
    - **Security and dependencies** — the CSP in `_headers`, blob and data-URL
      handling, the Worker, anything that would let a pasted file execute, the
      pinned headless driver.
