@@ -9,16 +9,9 @@
 # so all explanation lives up here and the rule block holds nothing but
 # headers. scripts/weekly-audit.mjs enforces that.
 #
-# Everything the editor needs to draw comes from this origin, so the policy is
-# strict by default. There is exactly one exception, and it is opt-in: the beta
-# "AI remove background" tool imports @huggingface/transformers from jsDelivr
-# and downloads the segmentation model from Hugging Face the first time it is
-# used. Nothing else on the page touches the network, and the tool falls back to
-# the local colour-based remover when it cannot load.
-#
-# 'wasm-unsafe-eval' is required for the ONNX runtime that model runs on, and
-# worker-src blob: for the worker it spawns. Both are scoped to that feature;
-# no inline script is allowed anywhere on the page.
+# Everything the editor needs to draw comes from this origin, so scripts,
+# connections and workers are restricted to this origin. No inline script is
+# allowed anywhere on the page.
 #
 # Cross-Origin-Opener-Policy and Cross-Origin-Resource-Policy are both
 # same-origin. Nothing here opens a popup it keeps a handle on (there is no
@@ -35,7 +28,7 @@
 # open, the JSON-LD block is not blocked, and there are zero CSP violations.
 
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY

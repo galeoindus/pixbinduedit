@@ -77,6 +77,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Install locked Wrangler
+        run: npm ci
+
       - name: Make sure the Pages project exists
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -84,7 +87,7 @@ jobs:
         run: |
           # Only "already exists" is benign. A bad token or account id used to be
           # swallowed here and surfaced later as a confusing "Project not found".
-          out=$(npx --yes wrangler pages project create pixbinduedit --production-branch=main 2>&1) && { echo "$out"; exit 0; }
+          out=$(./node_modules/.bin/wrangler pages project create pixbinduedit --production-branch=main 2>&1) && { echo "$out"; exit 0; }
           echo "$out"
           if echo "$out" | grep -qi "already exists"; then
             echo "project already exists, continuing"
@@ -94,8 +97,7 @@ jobs:
           exit 1
 
       - name: Publish to Cloudflare Pages
-        uses: cloudflare/wrangler-action@v4
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy . --project-name=pixbinduedit --branch=main --commit-dirty=true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: ./node_modules/.bin/wrangler pages deploy . --project-name=pixbinduedit --branch=main --commit-dirty=true

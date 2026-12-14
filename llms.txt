@@ -35,11 +35,6 @@ any static host.
   and sprite-sheet pack, SVG export, generative art, ID photo sheet, collage,
   watermark, batch convert, photo frames and film grain) is plain JavaScript
   with no dependency and no model download.
-- One optional feature reaches the network: **AI remove background (beta)**. The
-  first use fetches a segmentation model — about 40 MB, once — from
-  `cdn.jsdelivr.net` and Hugging Face. The image is processed locally and is
-  never uploaded. If the model cannot be loaded, the colour-based remover runs
-  instead.
 
 ## Pages
 

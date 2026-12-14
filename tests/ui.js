@@ -507,18 +507,8 @@ const check = (name, ok, detail) => {
   await click('#bg-auto');
   check('auto background removal runs', true);
 
-  // 13d2b AI background remover must fail gracefully when the model is unreachable
-  const hasAi = await page.evaluate(() => !!document.querySelector('#bg-ai'));
-  check('AI background button present', hasAi);
-  if (hasAi) {
-    await page.evaluate(() => document.querySelector('#bg-ai').click());
-    await new Promise(r => setTimeout(r, 2500));
-    const aiState = await page.evaluate(() => ({
-      enabled: !document.querySelector('#bg-ai').disabled,
-      note: (document.querySelector('#bg-ai-note') || {}).textContent || ''
-    }));
-    check('AI button recovers and falls back', aiState.enabled, aiState.note.slice(0, 60));
-  }
+  check('unverified third-party AI model loader removed',
+    await page.evaluate(() => !document.querySelector('#bg-ai')));
 
   // 13d3 crop to selection
   await tool('select');
@@ -794,12 +784,7 @@ const check = (name, ok, detail) => {
   await new Promise(r => setTimeout(r, 300));
 
   // 21 errors
-  /* A network failure for a third-party origin is not a page error: the optional
-     AI background remover fetches a model from cdn.jsdelivr.net, and a sandbox
-     or an offline machine makes that fail by design — the fallback is checked
-     separately above. Script errors and same-origin 404s still fail here. */
-  const realErrors = errors.filter(e => !/net::ERR_(CERT|NAME|CONNECTION|INTERNET|BLOCKED|TIMED_OUT|ADDRESS)/.test(e));
-  check('no page errors', realErrors.length === 0, realErrors.slice(0, 5).join(' | '));
+  check('no page errors', errors.length === 0, errors.slice(0, 5).join(' | '));
   check('no missing elements', warns.length === 0, warns.slice(0, 5).join(' | '));
 
   const shotDesktop = path.join(os.tmpdir(), 'pse-shot-desktop.png');
