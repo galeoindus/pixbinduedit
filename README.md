@@ -189,14 +189,16 @@ python3 -m http.server 8000
 
 ## Version and distribution
 
-The current release is **v1.2.0**, the first GitHub release, published on
-2026-12-14. The repository's first recorded source commit is dated 2026-11-01;
-the public GitHub repository was created on 2026-11-14. Those dates describe
-source history and repository creation, not earlier product releases.
+No application version or GitHub release has been formally published yet; the
+repository has no release tags. Its history contains internal Nirbhar v1.1 and
+1.2 milestones, so **v1.2.0** is proposed for the first public release, pending
+publication by a repository maintainer. The first recorded source commit is
+dated 2026-11-01, and the public GitHub repository was created on 2026-11-14;
+neither date is a product release date.
 
 PixbinduEdit is distributed as a static web app, not as an installable npm
-package. GitHub provides source archives for each release; users can open
-`index.html` or host the files on any static web server. The private
+package. Once a GitHub release is published, GitHub provides source archives;
+users can open `index.html` or host the files on any static web server. The private
 `package.json` is only for the pinned Cloudflare Wrangler deployment tool and
 does not add application runtime dependencies or a build step. Release history
 and notes are in [CHANGELOG.md](CHANGELOG.md) and

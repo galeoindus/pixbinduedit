@@ -1,11 +1,11 @@
 # Changelog
 
-Notable user-facing changes are recorded here. GitHub release tags are the
-source of truth for the current application version.
+Notable user-facing changes are recorded here. There are no published GitHub
+releases or application version tags yet.
 
-## [1.2.0] - 2026-12-14
+## [Unreleased] — proposed first release: v1.2.0
 
-First public release.
+Draft release notes; v1.2.0 is not published.
 
 - Browser-based pixel-art, photo and text editor with layers, editable objects,
   effects, project save/restore and PNG, JPEG, WebP and SVG export.
